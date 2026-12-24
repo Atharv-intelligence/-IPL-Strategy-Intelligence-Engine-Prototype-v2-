@@ -1,15 +1,17 @@
-import pandas as pd
+from analytics.feature_engineering import regulation_balls
+
 
 def get_top_run_scorers(df):
     return (
-        df.groupby("batsman")
+        df.loc[df["is_super_over"].eq(0)].groupby("batsman")
         .agg(total_runs=("batsman_runs", "sum"))
         .sort_values("total_runs", ascending=False)
         .reset_index()
     )
 
 def get_top_wicket_takers(df):
-    wickets = df[df["player_dismissed"].notna()]
+    data = regulation_balls(df)
+    wickets = data.loc[data["bowler_wicket"]]
 
     return (
         wickets.groupby("bowler")
@@ -20,14 +22,15 @@ def get_top_wicket_takers(df):
 
 def get_best_strike_rates(df):
     batting = (
-        df.groupby("batsman")
+        regulation_balls(df).groupby("batsman")
         .agg(
             runs=("batsman_runs", "sum"),
-            balls=("ball", "count")
+            balls=("faced", "sum")
         )
         .reset_index()
     )
 
+    batting = batting.loc[batting["balls"].gt(0)].copy()
     batting["strike_rate"] = (
         batting["runs"] / batting["balls"]
     ) * 100
@@ -39,14 +42,15 @@ def get_best_strike_rates(df):
 
 def get_best_economy(df):
     bowling = (
-        df.groupby("bowler")
+        regulation_balls(df).groupby("bowler")
         .agg(
-            runs_conceded=("total_runs", "sum"),
-            balls_bowled=("ball", "count")
+            runs_conceded=("charged_runs", "sum"),
+            balls_bowled=("legal", "sum")
         )
         .reset_index()
     )
 
+    bowling = bowling.loc[bowling["balls_bowled"].gt(0)].copy()
     bowling["economy"] = (
         bowling["runs_conceded"] /
         (bowling["balls_bowled"] / 6)

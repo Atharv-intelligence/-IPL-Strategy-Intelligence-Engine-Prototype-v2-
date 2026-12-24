@@ -1,6 +1,25 @@
-import pandas as pd
-
 from analytics.preprocessing import load_data
+
+
+BOWLER_DISMISSALS = {
+    "bowled", "caught", "caught and bowled", "lbw", "stumped", "hit wicket",
+}
+
+
+def regulation_balls(df):
+    """Separate deliveries faced, legal balls bowled and wickets credited."""
+    data = df.loc[df["is_super_over"].eq(0)]
+    faced = data["wide_runs"].eq(0)
+    bowler_wicket = (
+        data["player_dismissed"].eq(data["batsman"])
+        & data["dismissal_kind"].isin(BOWLER_DISMISSALS)
+    )
+    return data.assign(
+        faced=faced,
+        legal=faced & data["noball_runs"].eq(0),
+        bowler_wicket=bowler_wicket,
+        charged_runs=data["batsman_runs"] + data["wide_runs"] + data["noball_runs"],
+    )
 
 
 def classify_phase(over):

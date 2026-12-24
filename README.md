@@ -41,6 +41,20 @@ visualizations/          Chart helper module
 
 The application reads `data/raw/deliveries (2).csv`; keep that file in place.
 
+## How deliveries are counted
+
+The matchup tables and leaderboards exclude Super Overs. A wide does not count
+as a ball faced. A no-ball counts for batting strike rate, but neither a wide
+nor a no-ball counts as a legal ball for bowling economy. Economy charges the
+bowler for runs off the bat, wides and no-ball extras, excluding byes and leg byes.
+
+Dismissals count only when the striker is out caught, caught and bowled, bowled,
+lbw, stumped or hit wicket. A run-out earns no bowler credit. A stumping off a
+wide can count even when the pair has no balls faced. In that case the batting
+strike rate is undefined, and the pair is excluded from rate-based rankings.
+
+Run the regression tests from the repository root with `python -m unittest discover -s tests -v`.
+
 ## Notes on the modelling scripts
 
 The scripts in `models/` train and evaluate models when they are run. They are not wired to an interactive prediction form in the Streamlit interface, and this repository does not currently publish validated production metrics.
