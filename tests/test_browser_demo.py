@@ -1,0 +1,64 @@
+import json
+from collections import defaultdict
+from unittest import TestCase
+from zipfile import ZipFile
+
+import pandas as pd
+
+from analytics.build_demo import ARCHIVE, DATA_TAG, PAGE, export_data, render
+from analytics.preprocessing import MATCH_PATH, load_data
+from recommendation_engine.recommendations import compare_bowlers
+
+
+class TestBrowserDemo(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.deliveries = load_data()
+        cls.page = PAGE.read_text(encoding="utf-8")
+        cls.data = json.loads(cls.page.split(DATA_TAG)[1].split("</script>", 1)[0])
+
+    def test_download_is_current_and_self_contained(self):
+        rebuilt = render(self.page, export_data(self.deliveries, pd.read_csv(MATCH_PATH)))
+        self.assertEqual(rebuilt, self.page, "Refresh the demo with python -m analytics.build_demo")
+        with ZipFile(ARCHIVE) as archive:
+            self.assertEqual(archive.namelist(), ["ipl-matchups.html"])
+            self.assertEqual(archive.read("ipl-matchups.html"), self.page.encode("utf-8"))
+        self.assertNotIn("<script src=", self.page)
+        self.assertNotIn("<link rel=\"stylesheet\"", self.page)
+
+    def test_exported_records_reconcile_to_the_explorer(self):
+        for batter, phase, innings in [
+            ("V Kohli", "Middle", None), ("SR Watson", "Middle", None),
+            ("V Kohli", "All", None), ("V Kohli", "Death", 2),
+            ("V Kohli", "Middle", 2), ("V Kohli", "Powerplay", 1),
+        ]:
+            with self.subTest(batter=batter, phase=phase, innings=innings):
+                deliveries = self.deliveries
+                if innings:
+                    deliveries = deliveries.loc[deliveries.inning.eq(innings)]
+                pairs, baseline = compare_bowlers(deliveries, batter, phase, min_balls=1)
+                counts = defaultdict(lambda: [0, 0, 0, set()])
+                for match, part, inning, bowler, balls, runs, outs in self.data["batters"][batter]:
+                    if phase != "All" and self.data["phases"][part] != phase:
+                        continue
+                    if innings and innings != inning:
+                        continue
+                    self.assertIn(str(match), self.data["matches"])
+                    record = counts[self.data["bowlers"][bowler]]
+                    record[0] += balls
+                    record[1] += runs
+                    record[2] += outs
+                    record[3].add(match)
+
+                expected = {
+                    row.bowler: (row.balls_faced, row.runs_scored, row.dismissals, row.matches)
+                    for row in pairs.itertuples()
+                }
+                actual = {
+                    name: (balls, runs, outs, len(matches))
+                    for name, (balls, runs, outs, matches) in counts.items() if balls
+                }
+                self.assertEqual(expected, actual)
+                total_balls = sum(row[0] for row in counts.values())
+                total_runs = sum(row[1] for row in counts.values())
+                self.assertAlmostEqual(100 * total_runs / total_balls, baseline)

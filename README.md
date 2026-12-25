@@ -1,6 +1,10 @@
 # IPL Strategy Intelligence Engine · V2
 
-**Who would you bowl to Virat Kohli in the middle overs?** This Streamlit app compares how quickly a batter scored against different bowlers, how often each bowler dismissed them, and how much history sits behind each number.
+**Who would you bowl to Virat Kohli in the middle overs?** Compare how quickly a batter scored against different bowlers, how often each bowler dismissed them, and how much history sits behind each number.
+
+**[Download the offline IPL Matchup Lab](https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/raw/refs/heads/main/docs/ipl-matchups.zip)** · Unzip it and open `ipl-matchups.html` in a browser with JavaScript enabled. The file includes all 461 batters and runs offline.
+
+Start with Kohli, then choose **Try Watson in the middle overs**. Against Shane Watson, Mishra conceded fewer runs per 100 balls (110.87 versus 129.55), while Jadeja took three wickets to Mishra’s one. Open the match log to see how much each spell contributes.
 
 ![In overs 7–15 Kohli scored at 101.37 against Jadeja and 140.74 against Mishra. His overall rate for these overs was 125.93.](docs/kohli-middle-overs.svg)
 
@@ -12,7 +16,7 @@ If the goal is to slow scoring, I’d review Jadeja’s spells first. Kohli scor
 
 [Check the calculation](tests/test_explorer.py) · [Inspect the comparison logic](recommendation_engine/recommendations.py) · [Review the delivery rules](analytics/feature_engineering.py)
 
-## Try it locally
+## Run the Streamlit app
 
 Run these commands from the repository root using Python 3.11.
 
@@ -44,6 +48,10 @@ both teams agree in either batting order. Match IDs start with 2017 in this
 file, so the log sorts by date. Venue labels follow the source as supplied.
 
 Run `python -m unittest discover -s tests -v` to check the calculations and exercise the app controls.
+
+## Rebuild the browser demo
+
+Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and packages the page in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
 
 ## What the figures mean
 
