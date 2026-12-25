@@ -12,6 +12,12 @@ The fixed windows are **Powerplay** (overs 1–6), **Middle** (7–15) and
 The reference rate combines the batter's runs and balls against all bowlers
 in the phase, including those below the display threshold.
 
+**Match filters** apply to both the comparison and its reference rate. Pick one or
+more seasons or venues, or leave them empty to include all. Batting first means
+innings 1 and chasing means innings 2. Venue names follow the original scorecards,
+so renamed grounds may appear under multiple labels. Expand the match log to
+inspect each selected bowler's contribution to the totals.
+
 The labels describe the batter's record. **Dangerous** means a strike rate below
 100 and at least one dismissal. **Favorable** means a strike rate above 140 with
 no dismissal. All other eligible pairs are **Balanced**.

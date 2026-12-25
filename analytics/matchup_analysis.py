@@ -2,9 +2,12 @@ from analytics.preprocessing import load_data
 from analytics.feature_engineering import regulation_balls
 
 
-def create_matchup_stats(df):
+def create_matchup_stats(df, *, by_match=False):
+    keys = ["batsman", "bowler"]
+    if by_match:
+        keys.extend(["match_id", "date", "venue", "inning", "bowling_team"])
     matchup_stats = (
-        regulation_balls(df).groupby(["batsman", "bowler"])
+        regulation_balls(df).groupby(keys)
         .agg(
             matches=("match_id", "nunique"),
             runs_scored=("batsman_runs", "sum"),

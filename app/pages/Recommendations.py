@@ -1,13 +1,49 @@
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from analytics.preprocessing import DATA_PATH, load_data
-from recommendation_engine.recommendations import compare_bowlers
+from analytics.matchup_analysis import create_matchup_stats
+from analytics.preprocessing import DATA_PATH, MATCH_PATH, load_data, with_match_context
+from recommendation_engine.recommendations import batter_sample, rank_bowlers
 
 
 @st.cache_data(show_spinner=False)
-def read_deliveries(path, modified_ns):
-    return load_data(path)
+def read_deliveries(modified_ns, match_modified_ns):
+    return with_match_context(load_data(), pd.read_csv(MATCH_PATH))
+
+
+def filter_matches(data, sample):
+    columns = st.columns([2, 3, 3])
+    seasons = columns[0].multiselect(
+        "Seasons", sorted(data["season"].unique().tolist()), placeholder="All seasons"
+    )
+    venues = columns[1].multiselect(
+        "Venues", sorted(data["venue"].unique()), placeholder="All venues"
+    )
+    innings = columns[2].radio("Batting situation", ["Both", "Batting first", "Chasing"], horizontal=True)
+    if seasons:
+        sample = sample.loc[sample["season"].isin(seasons)]
+    if venues:
+        sample = sample.loc[sample["venue"].isin(venues)]
+    if innings != "Both":
+        sample = sample.loc[sample["inning"].eq(1 if innings == "Batting first" else 2)]
+    return sample
+
+
+def show_match_log(sample, bowlers):
+    selected = sample.loc[sample["bowler"].isin(bowlers)]
+    log = create_matchup_stats(selected, by_match=True).sort_values(
+        ["date", "match_id", "bowler"], ascending=[False, True, True]
+    )
+    log["inning"] = log["inning"].map({1: "Batting first", 2: "Chasing"})
+    columns = {
+        "date": "Date", "bowler": "Bowler", "runs_scored": "Runs",
+        "balls_faced": "Balls", "dismissals": "Dismissals", "strike_rate": "Strike rate",
+        "inning": "Situation", "bowling_team": "Opponent", "venue": "Venue", "match_id": "Match ID",
+    }
+    with st.expander(f"Match log for {' and '.join(bowlers)}"):
+        st.caption("One row per bowler per match, using the same phase and filters as the comparison.")
+        st.dataframe(log[list(columns)].rename(columns=columns).round(2), hide_index=True)
 
 
 def show_record(row):
@@ -21,9 +57,9 @@ def render():
     st.title("Who kept the batter quiet?")
     st.write("Compare two bowlers in the same phase. Lower strike rates mean slower scoring.")
     try:
-        data = read_deliveries(DATA_PATH, DATA_PATH.stat().st_mtime_ns)
+        data = read_deliveries(DATA_PATH.stat().st_mtime_ns, MATCH_PATH.stat().st_mtime_ns)
     except (OSError, ValueError) as error:
-        st.error(f"Could not read the delivery data. {error}")
+        st.error(f"Could not load match records. {error}")
         return
 
     batters = sorted(data.loc[data["is_super_over"].eq(0), "batsman"].dropna().unique())
@@ -36,27 +72,38 @@ def render():
     )
     phase = controls[1].selectbox("Innings phase", ["All", "Powerplay", "Middle", "Death"], index=2)
     minimum = controls[2].slider("Minimum balls per bowler", 1, 100, 24)
-    pairs, baseline = compare_bowlers(data, batter, phase, minimum)
+    sample = filter_matches(data, batter_sample(data, batter, phase))
+    if sample.empty:
+        st.info("No deliveries match this selection. Clear a filter or change the phase.")
+        return
+    pairs, baseline = rank_bowlers(sample, minimum)
     if pairs.empty:
-        st.info("No bowler clears this cutoff. Lower the minimum or try another phase.")
+        most = sample["wide_runs"].eq(0).groupby(sample["bowler"]).sum().max()
+        if most == 0:
+            st.info("Only wides match this selection. Broaden the filters to see batting rates.")
+        else:
+            st.info(f"No bowler clears this cutoff. Set the minimum to {most} or lower to see results.")
         return
 
     st.divider()
     description = {"All": "All overs", "Powerplay": "Powerplay", "Middle": "Middle overs", "Death": "Death overs"}
     st.subheader(f"{batter} · {description[phase]}")
     st.caption(
+        f"Matches: {sample['match_id'].nunique()} · "
         f"Strike rate against all bowlers in this selection: {baseline:.2f}. "
-        "The two largest samples are selected first."
+        "Bowlers are listed by balls faced."
     )
     bowlers = pairs["bowler"].tolist()
     columns = st.columns(2)
     with columns[0]:
         first = st.selectbox("Bowler A", bowlers)
+        selected = [first]
         a = pairs.loc[pairs["bowler"].eq(first)].iloc[0]
         show_record(a)
     with columns[1]:
         if len(bowlers) > 1:
             second = st.selectbox("Bowler B", [name for name in bowlers if name != first])
+            selected.append(second)
             b = pairs.loc[pairs["bowler"].eq(second)].iloc[0]
             show_record(b)
         else:
@@ -86,8 +133,9 @@ def render():
             yaxis=dict(autorange="reversed", type="category"),
         )
         st.plotly_chart(fig)
-        st.caption("The dotted line shows the batter’s rate against all bowlers in the phase.")
+        st.caption("The dotted line shows the batter’s rate against all bowlers under these filters.")
 
+    show_match_log(sample, selected)
     st.subheader("All qualifying bowlers")
     table = pairs.drop(columns="batsman").rename(columns={
         "bowler": "Bowler", "matches": "Matches", "runs_scored": "Runs",

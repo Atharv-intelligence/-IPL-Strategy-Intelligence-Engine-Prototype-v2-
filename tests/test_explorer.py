@@ -4,7 +4,7 @@ from unittest import TestCase
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from analytics.preprocessing import load_data
+from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
 from recommendation_engine.recommendations import compare_bowlers
 
 
@@ -12,6 +12,26 @@ class TestComparisons(TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = load_data()
+
+    def test_match_index_covers_every_delivery_once(self):
+        matches = pd.read_csv(MATCH_PATH)
+        data = with_match_context(self.data, matches)
+        self.assertEqual(set(matches.match_id), set(self.data.match_id))
+        self.assertEqual(data.match_id.nunique(), 636)
+        self.assertEqual(set(data.season), set(range(2008, 2018)))
+        self.assertTrue(pd.to_datetime(data.date).dt.year.eq(data.season).all())
+        pd.testing.assert_frame_equal(data[self.data.columns], self.data)
+
+    def test_rejects_ambiguous_missing_and_mismatched_fixtures(self):
+        deliveries = self.data.head(1)
+        matches = pd.read_csv(MATCH_PATH)
+        fixture = matches.loc[matches.match_id.eq(deliveries.match_id.iloc[0])]
+        with self.assertRaisesRegex(ValueError, "Duplicate match ID"):
+            with_match_context(deliveries, pd.concat([fixture, fixture]))
+        with self.assertRaisesRegex(ValueError, "missing from"):
+            with_match_context(deliveries, fixture.iloc[:0])
+        with self.assertRaisesRegex(ValueError, "Teams"):
+            with_match_context(deliveries, fixture.assign(team1="Unrelated team"))
 
     def test_readme_example_reproduces_from_bundled_data(self):
         pairs, reference = compare_bowlers(self.data, "V Kohli", "Middle", 24)
@@ -51,6 +71,31 @@ class TestComparisons(TestCase):
 
 
 class TestExplorerApp(TestCase):
+    def test_chase_log_matches_totals_and_filters_work_together(self):
+        home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
+        app = AppTest.from_file(str(home), default_timeout=30).run()
+        app.radio[0].set_value("Chasing").run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric], ["135.29", "97.37"])
+        self.assertIn(f"{100 * 1063 / 842:.2f}", app.caption[1].value)
+        log = app.dataframe[0].value
+        self.assertEqual(set(log.Situation), {"Chasing"})
+        totals = log.groupby("Bowler")[["Runs", "Balls", "Dismissals"]].sum()
+        self.assertEqual(totals.loc["A Mishra"].tolist(), [69, 51, 1])
+        self.assertEqual(totals.loc["RA Jadeja"].tolist(), [37, 38, 1])
+
+        app.multiselect[0].select(2016).run()
+        app.multiselect[1].select("M Chinnaswamy Stadium").run()
+        self.assertIn("14 or lower", app.info[0].value)
+        app.slider[0].set_value(8).run()
+        self.assertFalse(app.exception)
+        self.assertIn(f"{100 * 85 / 47:.2f}", app.caption[1].value)
+        self.assertEqual(set(app.dataframe[0].value["Match ID"]), {611})
+        self.assertEqual(set(app.dataframe[0].value["Bowler"]), {"R Bhatia", "A Zampa"})
+        app.multiselect[1].set_value(["Buffalo Park"]).run()
+        self.assertIn("No deliveries", app.info[0].value)
+        self.assertFalse(app.metric)
+
     def test_open_compare_and_filter_to_one_then_no_bowlers(self):
         home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
         app = AppTest.from_file(str(home), default_timeout=30).run()

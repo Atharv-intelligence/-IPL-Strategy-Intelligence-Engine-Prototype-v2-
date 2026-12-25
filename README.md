@@ -29,11 +29,25 @@ On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The app uses 
 2. Change the batter, the phase, or either bowler. Switch to **Powerplay** to see how the available comparisons change.
 3. Raise the minimum to **81** for Kohli in the middle overs. Only Mishra remains. The reference rate still includes every bowler Kohli faced in the phase.
 
+### Does the comparison hold in a chase?
+
+Choose **V Kohli**, **Middle**, **Chasing** and a **24-ball minimum**.
+Kohli scored 37 from 38 against Jadeja in four matches and 69 from 51
+against Mishra in seven. Expand the match log to see dates, venues and
+dismissals. The reference rate uses all 1,063 runs from 842 balls in
+this selection. Pick one or more seasons and venues to narrow it further.
+
+The [match index](data/raw/match_index.csv) contains the ID, season, date,
+two teams and venue from the original IPL matches file (`matches (1).csv`).
+The explorer checks that each delivery matches a unique fixture and that
+both teams agree in either batting order. Match IDs start with 2017 in this
+file, so the log sorts by date. Venue labels follow the source as supplied.
+
 Run `python -m unittest discover -s tests -v` to check the calculations and exercise the app controls.
 
 ## What the figures mean
 
-The source contains 150,460 delivery records across 636 match IDs. Player names follow the file. The analysis uses fixed windows of overs 1–6, 7–15 and 16–20, including in shortened innings. Venue, season, field settings and the state of the chase are not controlled for.
+The source contains 150,460 delivery records across 636 matches from 2008 to 2017. Player names follow the file. The analysis uses fixed windows of overs 1–6, 7–15 and 16–20, including in shortened innings. Chasing means the second innings. The filters do not adjust for field settings, required run rate or wickets remaining.
 
 The reference strike rate is **100 × total batter runs ÷ total balls faced** in the chosen phase, calculated before filtering bowlers. The 24-ball default is an adjustable display filter. It does not establish statistical confidence.
 

@@ -7,15 +7,23 @@ from analytics.matchup_scoring import create_matchup_score
 
 def compare_bowlers(deliveries, batter, phase="All", min_balls=24):
     """Return eligible pairs and the batter's rate across every bowler in this phase."""
+    return rank_bowlers(batter_sample(deliveries, batter, phase), min_balls)
+
+
+def batter_sample(deliveries, batter, phase):
+    """Select the regulation deliveries behind the comparison and match log."""
     if phase not in {"All", "Powerplay", "Middle", "Death"}:
         raise ValueError("Unknown innings phase")
-    if min_balls < 1:
-        raise ValueError("min_balls must be positive")
-
-    sample = deliveries.loc[deliveries["batsman"].eq(batter)]
+    sample = deliveries.loc[deliveries["batsman"].eq(batter) & deliveries["is_super_over"].eq(0)]
     if phase != "All":
         sample = sample.loc[sample["over"].map(classify_phase).eq(phase)]
+    return sample
 
+
+def rank_bowlers(sample, min_balls):
+    """Apply the display threshold after calculating the rate for the full sample."""
+    if min_balls < 1:
+        raise ValueError("min_balls must be positive")
     stats = create_matchup_stats(sample)
     balls = stats["balls_faced"].sum()
     baseline = 100 * stats["runs_scored"].sum() / balls if balls else None
