@@ -1,28 +1,21 @@
 import streamlit as st
 
-st.title("ℹ About")
+st.title("How to read the matchups")
 
 st.markdown("""
-## Cricket Decision Intelligence Platform
+Each row covers one batter and bowler in the selected phase of regulation innings.
+The fixed windows are **Powerplay** (overs 1–6), **Middle** (7–15) and
+**Death** (16–20). They do not adjust for rain-shortened games.
 
-An end-to-end analytics platform built using:
+**Strike rate** is runs off the bat per 100 balls faced. Wides are excluded.
+**Dismissals** count only wickets credited to the bowler against this striker.
+The reference rate combines the batter's runs and balls against all bowlers
+in the phase, including those below the display threshold.
 
-- Python
-- Pandas
-- SQLite
-- Scikit-Learn
-- Streamlit
+The labels describe the batter's record. **Dangerous** means a strike rate below
+100 and at least one dismissal. **Favorable** means a strike rate above 140 with
+no dismissal. All other eligible pairs are **Balanced**.
 
-### Features
-
-- Advanced Analytics
-- Matchup Intelligence
-- Recommendation Engine
-- Prediction Models
-- SQL Integration
-
-### Objective
-
-Transform IPL ball-by-ball data into
-actionable cricket intelligence.
+The minimum sample is a filter, not a confidence level. Opponent selection,
+venue, season, game situation and player form may all affect these figures.
 """)

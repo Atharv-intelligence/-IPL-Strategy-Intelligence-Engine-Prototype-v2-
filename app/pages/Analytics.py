@@ -11,7 +11,8 @@ get_best_economy
 
 st.title("📈 Advanced Cricket Analytics")
 
-data = load_data("data/raw/deliveries (2).csv")
+data = load_data()
+st.caption("Regulation innings only. Check the ball counts alongside each rate.")
 
 # Top Run Scorers
 
@@ -26,7 +27,7 @@ y="total_runs",
 title="Top 10 Run Scorers"
 )
 
-st.plotly_chart(fig_runs, use_container_width=True)
+st.plotly_chart(fig_runs)
 st.dataframe(runs_df)
 
 # Top Wicket Takers
@@ -42,7 +43,7 @@ y="total_wickets",
 title="Top 10 Wicket Takers"
 )
 
-st.plotly_chart(fig_wickets, use_container_width=True)
+st.plotly_chart(fig_wickets)
 st.dataframe(wickets_df)
 
 # Strike Rates

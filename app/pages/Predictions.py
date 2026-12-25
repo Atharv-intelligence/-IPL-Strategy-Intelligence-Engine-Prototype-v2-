@@ -1,29 +1,17 @@
 import streamlit as st
 
-st.title("🤖 Prediction Models")
+st.title("Model experiments")
 
 st.markdown("""
 
-### Models Implemented
+Two offline Random Forest experiments use the over, innings phase, batter and
+bowler to estimate outcomes for a delivery.
 
-#### Wicket Prediction
+- `python -m models.run_prediction` estimates batter runs and prints mean absolute error.
+- `python -m models.wicket_prediction` classifies whether a dismissal was recorded
+  and prints accuracy. This target includes run-outs.
 
-* Random Forest Classifier
-* Predicts wicket probability
-
-#### Run Prediction
-
-* Random Forest Regressor
-* Predicts expected runs
-
-### Features Used
-
-* Over Number
-* Match Phase
-* Batsman
-* Bowler
-
-These models are integrated into the Cricket Decision Intelligence Platform.
+Run these commands from the project root. Both scripts randomly split deliveries,
+so the same match can appear in training and testing. The explorer uses historical
+records. It does not use model predictions or estimate a win probability.
 """)
-
-st.success("✅ Prediction Models Integrated Successfully")
