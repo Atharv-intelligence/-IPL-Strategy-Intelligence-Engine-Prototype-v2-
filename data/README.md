@@ -21,7 +21,7 @@ A fixture counts when the archive supplies deliveries. Interrupted and no-result
 - Season is the start date’s calendar year, so the source label `2020/21` appears as 2020. Team and venue names follow the scorecards and can vary across years.
 - Cricsheet IDs 21d4e29b and 12314277 link two spelling variants each. The extension displays `Navdeep Saini` for `NA Saini` and `Arshad Khan` for `Arshad Khan (2)`. The original CSV remains unchanged.
 - Innings, overs and delivery positions start at one. Wides and no-balls occupy delivery positions. All 90 Super Over deliveries in the extension are flagged and excluded from regulation statistics, including both tiebreak rounds of the double Super Over.
-- The older model experiment retains its original 2008–2016 training and 2017 test windows.
+- The current model experiment trains through 2024 and tests on 2025. The original 2017 holdout remains available with `--season 2017`.
 
 ## Rebuild from Cricsheet
 

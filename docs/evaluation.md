@@ -1,25 +1,33 @@
-## Did the forests beat simple rules in 2017?
+## Did the models beat simple rules in 2025?
 
-**The simplest rule won on runs.** Always estimating one run, the training median, gave the lowest absolute error. The forest was off by 0.111 more runs per delivery on average.
+**For runs, the simplest rule won.** On 17,275 deliveries in 74 held-out IPL matches, always estimating one run gave a mean absolute error of 1.194. The random forest missed by 1.319 runs per delivery on average.
 
-**The forest ranked wicket deliveries better than a phase-only rule.** Its Brier score improved by just 0.000009 over that rule. One season gives little evidence that this small difference would persist. The matchup explorer uses historical counts only.
+**For wickets, the choice depends on what you measure.** The forest ranked wicket deliveries better than the phase rule, with average precision of 0.0712 versus 0.0589. The phase rule gave slightly better probability estimates by Brier score. That gap was only 0.000008 and its direction changed between the two test seasons. I kept the explorer focused on historical matchups.
 
-| Training method | Run MAE ↓ | Wicket Brier ↓ | Wicket average precision ↑ |
-| --- | ---: | ---: | ---: |
-| One value for all deliveries | **1.050762** | 0.044740 | 0.046935 |
-| One value per phase | 1.073363 | 0.044525 | 0.058160 |
-| Random forest | 1.161898 | **0.044516** | **0.068942** |
+| Test season | Method | Run MAE ↓ | Wicket Brier ↓ | Wicket average precision ↑ |
+| --- | --- | ---: | ---: | ---: |
+| 2025 | One value for all deliveries | **1.194038** | 0.045746 | 0.048046 |
+| 2025 | One value per phase | 1.227728 | **0.045552** | 0.058880 |
+| 2025 | Random forest | 1.318884 | 0.045560 | **0.071204** |
+| 2017 | One value for all deliveries | **1.050762** | 0.044740 | 0.046935 |
+| 2017 | One value per phase | 1.073363 | 0.044525 | 0.058160 |
+| 2017 | Random forest | 1.161898 | **0.044516** | **0.068942** |
 
-The simple rules use median batter runs and the share of deliveries with a credited dismissal, both calculated on training data. MAE measures absolute error in runs. Brier measures the mean squared difference between a probability and the 0/1 outcome. Average precision rewards ranking wicket deliveries ahead of other deliveries. Giving every delivery the same score yields the test wicket rate.
+The simple rules use training medians for runs off the bat and training dismissal rates for wickets. MAE measures absolute error in runs. Brier measures the average squared difference between the predicted probability and the 0/1 outcome. Average precision rewards ranking wicket deliveries ahead of other deliveries. A constant score gives the test wicket rate as average precision.
 
-### How the test works
+### What went into each test?
 
-The explorer includes seasons through 2025. This benchmark stays fixed at 2008–2017 so its original scores remain reproducible. All later fixtures are excluded before training and evaluation.
+| Train seasons | Training matches | Training deliveries | Test season | Test matches | Test deliveries | Wickets | Unseen player deliveries |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2008–2024 | 1,095 | 260,759 | 2025 | 74 | 17,275 | 830 | 3,183 |
+| 2008–2016 | 577 | 136,530 | 2017 | 59 | 13,849 | 650 | 3,613 |
 
-- **Train** on 136,530 deliveries in 577 matches from 2008–2016. **Test** on all 13,849 deliveries in 59 matches from 2017. The split uses the match index because IDs start with 2017. No match crosses the split.
-- Count each regulation delivery attempt, including wides and no-balls. Runs come off the bat. Dismissals count only wickets credited to the bowler against the striker, including stumpings off wides and excluding run-outs. Only 650 test deliveries (4.69%) met that definition. Calling every delivery a non-wicket would give 95.31% accuracy.
-- The forests use the over, phase, batter and bowler. The encoder learns categories from training data only. A new player gets zeros for that role. The data contain 3,613 test deliveries with an unseen batter or bowler. Neither model observes field settings, the score or the required run rate.
-- Both forests use 100 trees, maximum depth 12, at least 100 training samples per leaf, square-root feature sampling and seed 42. The regressor estimates a mean, while absolute error favors a median. The classifier supplies probabilities without a decision threshold.
+- Each experiment starts from scratch. The match index assigns complete fixtures to seasons. Training stops before the test year. The original 2017 run excludes every subsequent season. A match with no regulation deliveries triggers an error if it appears in the index for the selected period.
+- Each row represents a regulation delivery attempt, including wides and no-balls. The target counts only striker dismissals credited to the bowler, including stumpings off wides and excluding run-outs. Only 4.80% of 2025 test deliveries met this definition. Predicting no wickets throughout would yield 95.20% accuracy.
+- Inputs are over, phase, batter and bowler. The encoder learns categories only on training deliveries. An unseen player delivery involves a batter or bowler absent from training in that role. The corresponding encoded role contains all zeros.
+- Both forests use 100 trees, maximum depth 12, at least 100 samples per leaf, square-root feature sampling and seed 42. The regressor estimates a mean, while MAE favors a median. The classifier returns probabilities without a decision threshold.
+
+The scores weight every delivery equally. Deliveries within a match are related, and the two training periods overlap. Neither model observes field settings, the score or required run rate. These results cannot establish which bowler to select.
 
 ### Reproduce the results
 
@@ -28,7 +36,9 @@ Run from the project root after installing the requirements.
 ```bash
 python -m models.run_prediction
 python -m models.wicket_prediction
+python -m models.run_prediction --season 2017
+python -m models.wicket_prediction --season 2017
 python -m unittest discover -s tests -p 'test_predictions.py' -v
 ```
 
-Recorded with Python 3.11.7, pandas 3.1.2, NumPy 2.4.6 and scikit-learn 1.9.1. The table reports one held-out season, with each delivery weighted equally. Deliveries within a match are related. These scores do not establish which bowler to select.
+Recorded with Python 3.11.7, pandas 3.1.2, NumPy 2.4.6 and scikit-learn 1.9.1. Data for 2018–2025 come from [Cricsheet](https://cricsheet.org/downloads/) under [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/).

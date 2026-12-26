@@ -4,7 +4,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error
 
-from models.evaluation import FEATURES, fit_forest, load_split
+from models.evaluation import FEATURES, fit_forest, load_cli_split
 
 
 def evaluate(train, test):
@@ -21,7 +21,7 @@ def evaluate(train, test):
 
 
 if __name__ == "__main__":
-    samples = load_split()
+    samples = load_cli_split()
     print("Runs off the bat   MAE (lower is better)")
     for name, error in evaluate(*samples).items():
         print(f"{name:<22} {error:.6f}")

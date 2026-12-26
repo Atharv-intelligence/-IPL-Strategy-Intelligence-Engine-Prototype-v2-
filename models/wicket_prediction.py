@@ -4,7 +4,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import average_precision_score, brier_score_loss
 
-from models.evaluation import FEATURES, fit_forest, load_split
+from models.evaluation import FEATURES, fit_forest, load_cli_split
 
 
 def evaluate(train, test):
@@ -26,8 +26,8 @@ def evaluate(train, test):
 
 
 if __name__ == "__main__":
-    train, test = load_split()
-    print(f"2017 striker dismissals credited to the bowler   {test['bowler_wicket'].sum()}")
+    train, test = load_cli_split()
+    print(f"Test striker dismissals credited to the bowler   {test['bowler_wicket'].sum()}")
     print("Method                Brier ↓    Average precision ↑")
     for name, (brier, ap) in evaluate(train, test).items():
         print(f"{name:<20} {brier:.6f}   {ap:.6f}")

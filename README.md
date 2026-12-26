@@ -71,7 +71,7 @@ Run `python -m analytics.sqlite_check --inning 2 --min-balls 38` from the reposi
 
 ## Would a model improve the decision?
 
-I tested two Random Forest models on all **59 matches from 2017** after training on 577 earlier matches. For runs off the bat, predicting the training median of one run beat the forest (1.051 versus 1.162 mean absolute error). For bowler-credited dismissals, the forest barely improved on the phase baseline (0.044516 versus 0.044525 Brier score). The explorer therefore shows historical evidence only.
+I trained the models on 1,095 matches from 2008–2024 and held out **all 74 matches from 2025**. Always estimating one run beat the random forest on mean absolute error (1.194 versus 1.319). The wicket forest ranked dismissals better than the phase rule, but the phase rule narrowly won on Brier score (0.045552 versus 0.045560). The explorer uses historical evidence. You can also rerun the original 2017 benchmark.
 
 [See the held-out results and reproduction commands](docs/evaluation.md) · [Inspect the season split](models/evaluation.py) · [Check the leakage tests](tests/test_predictions.py)
 
