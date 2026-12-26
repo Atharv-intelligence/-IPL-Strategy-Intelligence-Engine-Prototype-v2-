@@ -3,7 +3,8 @@
 Does Jadeja still slow Kohli down when Kohli is chasing? Run the
 [query](../analytics/matchups.sql) from the repository root with Python 3.11.
 The [runner](../analytics/sqlite_check.py) uses only the standard library.
-It reads the bundled deliveries CSV into memory and leaves local databases untouched.
+It reads the original 2008–2017 CSV and the compressed 2018–2025 CSV into
+memory and leaves local databases untouched.
 
 ```bash
 python -m analytics.sqlite_check
@@ -15,12 +16,12 @@ in overs 7–15. The second narrows that to chases and the two largest samples.
 
 | Chasing in overs 7–15 | Matches | Runs off the bat | Balls faced | Dismissals | Batting SR |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| A Mishra | 7 | 69 | 51 | 1 | 135.29 |
+| A Mishra | 9 | 78 | 58 | 2 | 134.48 |
 | RA Jadeja | 4 | 37 | 38 | 1 | 97.37 |
 
-Kohli scored more slowly against Jadeja in this subset too. Only four matches
-contribute to Jadeja’s row, and each bowler dismissed Kohli once. The sample
-gives little reason to prefer either for taking wickets.
+Kohli scored more slowly against Jadeja in chases. Jadeja bowled to him in just
+four of these matches. With only three dismissals across the two bowlers,
+the sample gives little reason to prefer either for taking wickets.
 
 ## Read the query
 
@@ -30,8 +31,8 @@ gives little reason to prefer either for taking wickets.
 2. `pairs` counts distinct matches after filtering. In the all-overs view, a match
    spanning several phases still counts once for the same pair.
 3. `rates` pools all runs and balls for each batter with a window function before
-   applying the cutoff. Kohli’s chase reference is **100 × 1,063 ÷ 842 = 126.25**.
-   Raising the cutoff to 51 hides Jadeja and leaves this reference unchanged.
+   applying the cutoff. Kohli’s chase reference is **100 × 1,871 ÷ 1,475 = 126.85**.
+   Raising the cutoff to 58 hides Jadeja and leaves this reference unchanged.
 
 Try `--batter "SR Watson"` or change `--phase` to `All`, `Powerplay`, `Middle`
 or `Death`. Use `--inning 1` for batting first and omit the flag for both.

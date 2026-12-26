@@ -3,14 +3,14 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from analytics.matchup_analysis import create_matchup_stats
-from analytics.preprocessing import DATA_PATH, MATCH_PATH, load_data, with_match_context
+from analytics.preprocessing import DATA_PATH, MATCH_PATH, RECENT_PATH, load_data, with_match_context
 from recommendation_engine.recommendations import (
     batter_sample, bowling_options, rank_bowlers, scoring_sensitivity,
 )
 
 
 @st.cache_data(show_spinner=False)
-def read_deliveries(modified_ns, match_modified_ns):
+def read_deliveries(modified_ns):
     return with_match_context(load_data(), pd.read_csv(MATCH_PATH))
 
 
@@ -84,11 +84,11 @@ def show_shortlist(pairs):
 
 
 def render():
-    st.caption("IPL STRATEGY   /   HISTORICAL MATCHUPS")
+    st.caption("IPL STRATEGY   /   2008–2025   ·   2018–25 data from [Cricsheet](https://cricsheet.org/) ([ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/))")
     st.title("Who kept the batter quiet?")
     st.write("Compare two bowlers in the same phase. Lower strike rates mean slower scoring.")
     try:
-        data = read_deliveries(DATA_PATH.stat().st_mtime_ns, MATCH_PATH.stat().st_mtime_ns)
+        data = read_deliveries(tuple(path.stat().st_mtime_ns for path in (DATA_PATH, RECENT_PATH, MATCH_PATH)))
     except (OSError, ValueError) as error:
         st.error(f"Could not load match records. {error}")
         return
@@ -102,7 +102,7 @@ def render():
         "Batter", batters, index=batters.index("V Kohli") if "V Kohli" in batters else 0
     )
     phase = controls[1].selectbox("Innings phase", ["All", "Powerplay", "Middle", "Death"], index=2)
-    minimum = controls[2].slider("Minimum balls per bowler", 1, 100, 24)
+    minimum = controls[2].slider("Minimum balls per bowler", 1, 200, 24)
     sample = filter_matches(data, batter_sample(data, batter, phase))
     available = st.multiselect(
         "Available bowlers", sorted(data["bowler"].dropna().unique()),

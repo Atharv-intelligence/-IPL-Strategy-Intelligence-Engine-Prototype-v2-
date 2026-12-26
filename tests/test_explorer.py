@@ -4,6 +4,8 @@ from unittest import TestCase
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
+from analytics.feature_engineering import regulation_balls
+from analytics.import_cricsheet import EXPECTED
 from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
 from recommendation_engine.recommendations import bowling_options, compare_bowlers, scoring_sensitivity
 
@@ -17,10 +19,28 @@ class TestComparisons(TestCase):
         matches = pd.read_csv(MATCH_PATH)
         data = with_match_context(self.data, matches)
         self.assertEqual(set(matches.match_id), set(self.data.match_id))
-        self.assertEqual(data.match_id.nunique(), 636)
-        self.assertEqual(set(data.season), set(range(2008, 2018)))
+        self.assertEqual(data.match_id.nunique(), 1169)
+        self.assertEqual(len(data), 278205)
+        self.assertEqual(set(data.season), set(range(2008, 2026)))
+        self.assertEqual(matches.loc[matches.season.ge(2018)].season.value_counts().to_dict(), EXPECTED)
         self.assertTrue(pd.to_datetime(data.date).dt.year.eq(data.season).all())
         pd.testing.assert_frame_equal(data[self.data.columns], self.data)
+
+    def test_new_seasons_include_the_2025_final_and_exclude_super_overs_from_totals(self):
+        matches = pd.read_csv(MATCH_PATH)
+        latest = matches.sort_values("date").iloc[-1]
+        self.assertEqual((latest.date, latest.match_id), ("2025-06-03", 1473511))
+        final = self.data.loc[self.data.match_id.eq(latest.match_id)]
+        self.assertEqual(final.groupby("inning").total_runs.sum().to_dict(), {1: 190, 2: 184})
+        self.assertEqual(final.loc[final.batsman.eq("V Kohli"), "batsman_runs"].sum(), 43)
+        new = self.data.loc[self.data.match_id.isin(matches.loc[matches.season.ge(2018), "match_id"])]
+        self.assertEqual(len(new), 127745)
+        self.assertTrue(new.is_super_over.eq(new.inning.gt(2)).all())
+        self.assertEqual(len(regulation_balls(new)), 127655)
+        self.assertTrue(new.total_runs.eq(new.batsman_runs + new.extra_runs).all())
+        self.assertTrue(new.over.between(1, 20).all())
+        self.assertTrue({"Navdeep Saini", "Arshad Khan"}.issubset(set(new.bowler)))
+        self.assertFalse(new.bowler.isin(["NA Saini", "Arshad Khan (2)"]).any())
 
     def test_rejects_ambiguous_missing_and_mismatched_fixtures(self):
         deliveries = self.data.head(1)
@@ -35,18 +55,18 @@ class TestComparisons(TestCase):
 
     def test_readme_example_reproduces_from_bundled_data(self):
         pairs, reference = compare_bowlers(self.data, "V Kohli", "Middle", 24)
-        self.assertEqual(pairs.bowler.head(2).tolist(), ["A Mishra", "RA Jadeja"])
-        self.assertEqual(pairs.balls_faced.head(2).tolist(), [81, 73])
-        self.assertEqual(pairs.runs_scored.head(2).tolist(), [114, 74])
-        self.assertEqual(pairs.dismissals.head(2).tolist(), [1, 2])
-        self.assertEqual(pairs.matches.head(2).tolist(), [11, 10])
-        self.assertAlmostEqual(reference, 100 * 2268 / 1801)
-        self.assertAlmostEqual(pairs.strike_rate.iloc[0] - pairs.strike_rate.iloc[1], 39.37, places=2)
+        self.assertEqual(pairs.bowler.head(2).tolist(), ["RA Jadeja", "A Mishra"])
+        self.assertEqual(pairs.balls_faced.head(2).tolist(), [134, 93])
+        self.assertEqual(pairs.runs_scored.head(2).tolist(), [140, 127])
+        self.assertEqual(pairs.dismissals.head(2).tolist(), [3, 3])
+        self.assertEqual(pairs.matches.head(2).tolist(), [19, 15])
+        self.assertAlmostEqual(reference, 100 * 4037 / 3233)
+        self.assertAlmostEqual(pairs.strike_rate.iloc[1] - pairs.strike_rate.iloc[0], 32.08, places=2)
 
     def test_cutoff_is_inclusive_and_does_not_change_the_reference(self):
-        pairs, reference = compare_bowlers(self.data, "V Kohli", "Middle", 81)
-        self.assertEqual(pairs.bowler.tolist(), ["A Mishra"])
-        empty, same = compare_bowlers(self.data, "V Kohli", "Middle", 82)
+        pairs, reference = compare_bowlers(self.data, "V Kohli", "Middle", 134)
+        self.assertEqual(pairs.bowler.tolist(), ["RA Jadeja"])
+        empty, same = compare_bowlers(self.data, "V Kohli", "Middle", 135)
         self.assertTrue(empty.empty)
         self.assertEqual(reference, same)
         missing, rate = compare_bowlers(self.data, "Unknown player")
@@ -58,20 +78,21 @@ class TestComparisons(TestCase):
         names = ["RA Jadeja", "PP Chawla", "No record", "A Mishra"]
         options, excluded = bowling_options(pairs, names, 36)
         self.assertEqual(options.bowler.tolist(), ["A Mishra", "RA Jadeja", "PP Chawla"])
-        self.assertEqual(options.runs_scored.tolist(), [51, 57, 61])
-        self.assertEqual(options.balls_faced.tolist(), [46, 44, 36])
-        self.assertEqual(options.matches.tolist(), [8, 6, 7])
-        self.assertEqual(options.dismissals.tolist(), [1, 3, 3])
-        self.assertEqual(options.dismissals_per_100.round(2).tolist(), [2.17, 6.82, 8.33])
+        self.assertEqual(options.runs_scored.tolist(), [79, 57, 61])
+        self.assertEqual(options.balls_faced.tolist(), [67, 44, 36])
+        self.assertEqual(options.matches.tolist(), [12, 6, 7])
+        self.assertEqual(options.dismissals.tolist(), [5, 3, 3])
+        self.assertEqual(options.dismissals_per_100.round(2).tolist(), [7.46, 6.82, 8.33])
         self.assertEqual(excluded, {"No record": 0})
-        self.assertAlmostEqual(reference, 146.9)
-        empty, excluded = bowling_options(pairs, names, 47)
+        self.assertAlmostEqual(reference, 100 * 2006 / 1307)
+        empty, excluded = bowling_options(pairs, names, 68)
         self.assertTrue(empty.empty)
         self.assertEqual(excluded["RA Jadeja"], 44)
         self.assertNotIn("dismissals_per_100", pairs)
-        tied, _ = bowling_options(pairs, ["AR Patel", "Harbhajan Singh"], 24)
+        kohli, _ = compare_bowlers(self.data, "V Kohli", "Middle", 24)
+        tied, _ = bowling_options(kohli, ["RD Chahar", "AR Patel"], 24)
         self.assertEqual(tied.strike_rate.tolist(), [100, 100])
-        self.assertEqual(tied.bowler.tolist(), ["Harbhajan Singh", "AR Patel"])
+        self.assertEqual(tied.bowler.tolist(), ["AR Patel", "RD Chahar"])
 
     def test_omission_removes_shared_match_from_both_records(self):
         log = pd.DataFrame({
@@ -101,6 +122,16 @@ class TestComparisons(TestCase):
 
 
 class TestExplorerApp(TestCase):
+    def test_latest_season_matches_the_browser_and_includes_the_final(self):
+        home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
+        app = AppTest.from_file(str(home), default_timeout=30).run()
+        app.multiselect[0].select(2025).run()
+        app.slider[0].set_value(20).run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric], ["135.00", "120.00"])
+        self.assertIn("132.02", app.caption[1].value)
+        self.assertIn(1473511, app.dataframe[0].value["Match ID"].values)
+
     def test_shortlist_flags_a_sparse_leader_outside_the_displayed_pair(self):
         home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
         app = AppTest.from_file(str(home), default_timeout=30).run()
@@ -112,7 +143,7 @@ class TestExplorerApp(TestCase):
         self.assertIn("Small sample", leader)
         app.slider[0].set_value(28).run()
         self.assertFalse(any("PV Tambe (3.70)" in m.value for m in app.markdown))
-        app.multiselect[2].set_value(["DJ Bravo", "R Ashwin"]).run()
+        app.multiselect[2].set_value(["Kuldeep Yadav", "Rashid Khan"]).run()
         self.assertTrue(any("None of these bowlers" in m.value for m in app.markdown))
 
     def test_available_bowlers_and_single_match_reversal(self):
@@ -121,9 +152,9 @@ class TestExplorerApp(TestCase):
         app.selectbox[0].select("SR Watson").run()
         app.multiselect[2].set_value(["RA Jadeja", "A Mishra"]).run()
         self.assertFalse(app.exception)
-        self.assertEqual([m.value for m in app.metric], ["110.87", "129.55"])
-        self.assertIn("146.90", app.caption[1].value)
-        self.assertTrue(any("RA Jadeja (6.82)" in m.value for m in app.markdown))
+        self.assertEqual([m.value for m in app.metric], ["117.91", "129.55"])
+        self.assertIn("153.48", app.caption[1].value)
+        self.assertTrue(any("A Mishra (7.46)" in m.value for m in app.markdown))
         self.assertTrue(any("match 410 reverses" in c.value for c in app.caption))
         log = app.dataframe[0].value
         jadeja = log.loc[(log.Bowler == "RA Jadeja") & (log["Match ID"] != 410)]
@@ -131,7 +162,7 @@ class TestExplorerApp(TestCase):
         app.slider[0].set_value(45).run()
         self.assertEqual(len(app.metric), 1)
         self.assertTrue(any("RA Jadeja (44)" in c.value for c in app.caption))
-        app.slider[0].set_value(47).run()
+        app.slider[0].set_value(68).run()
         self.assertFalse(app.exception)
         self.assertFalse(app.metric)
         self.assertIn("No selected bowler", app.info[0].value)
@@ -144,12 +175,12 @@ class TestExplorerApp(TestCase):
         app = AppTest.from_file(str(home), default_timeout=30).run()
         app.radio[0].set_value("Chasing").run()
         self.assertFalse(app.exception)
-        self.assertEqual([m.value for m in app.metric], ["135.29", "97.37"])
-        self.assertIn(f"{100 * 1063 / 842:.2f}", app.caption[1].value)
+        self.assertEqual([m.value for m in app.metric], ["134.48", "97.37"])
+        self.assertIn(f"{100 * 1871 / 1475:.2f}", app.caption[1].value)
         log = app.dataframe[0].value
         self.assertEqual(set(log.Situation), {"Chasing"})
         totals = log.groupby("Bowler")[["Runs", "Balls", "Dismissals"]].sum()
-        self.assertEqual(totals.loc["A Mishra"].tolist(), [69, 51, 1])
+        self.assertEqual(totals.loc["A Mishra"].tolist(), [78, 58, 2])
         self.assertEqual(totals.loc["RA Jadeja"].tolist(), [37, 38, 1])
 
         app.multiselect[0].select(2016).run()
@@ -168,15 +199,15 @@ class TestExplorerApp(TestCase):
         home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
         app = AppTest.from_file(str(home), default_timeout=30).run()
         self.assertFalse(app.exception)
-        self.assertEqual([m.value for m in app.metric], ["140.74", "101.37"])
-        self.assertIn("39.37", app.info[0].value)
-        app.selectbox[2].select("RA Jadeja").run()
+        self.assertEqual([m.value for m in app.metric], ["104.48", "136.56"])
+        self.assertIn("32.08", app.info[0].value)
+        app.selectbox[2].select("A Mishra").run()
         self.assertFalse(app.exception)
         self.assertNotEqual(app.selectbox[2].value, app.selectbox[3].value)
-        app.slider[0].set_value(81).run()
+        app.slider[0].set_value(134).run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.metric), 1)
-        app.slider[0].set_value(82).run()
+        app.slider[0].set_value(135).run()
         self.assertFalse(app.exception)
         self.assertIn("No bowler", app.info[0].value)
         app.selectbox[1].select("Powerplay").run()

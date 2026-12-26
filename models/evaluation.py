@@ -14,11 +14,12 @@ FEATURES = ["over", *CATEGORIES]
 
 
 def split_seasons(deliveries, matches):
-    """Keep whole fixtures together, even when the latest matches have the lowest IDs."""
+    """Reproduce the original 2017 holdout independently of later IPL seasons."""
     data = with_match_context(deliveries, matches)
     if not pd.to_datetime(data["date"]).dt.year.eq(data["season"]).all():
         raise ValueError("Match date and season disagree.")
-    data = create_phase_feature(regulation_balls(data))
+    # Keep 2018 onward out of the published experiment, including feature fitting.
+    data = create_phase_feature(regulation_balls(data.loc[data["season"].le(2017)]))
     train = data.loc[data["season"].between(2008, 2016)]
     test = data.loc[data["season"].eq(2017)]
     if train.empty or test.empty or len(train) + len(test) != len(data):

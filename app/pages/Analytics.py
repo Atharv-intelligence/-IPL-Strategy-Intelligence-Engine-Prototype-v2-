@@ -12,7 +12,9 @@ get_best_economy
 st.title("📈 Advanced Cricket Analytics")
 
 data = load_data()
-st.caption("Regulation innings only. Check the ball counts alongside each rate.")
+st.caption("Regulation innings, 2008–2025. Check ball counts alongside rates. "
+           "2018–25 data from [Cricsheet](https://cricsheet.org/) "
+           "([ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/)).")
 
 # Top Run Scorers
 

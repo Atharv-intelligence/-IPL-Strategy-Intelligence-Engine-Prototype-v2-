@@ -11,7 +11,12 @@ from models.wicket_prediction import evaluate as evaluate_wickets
 
 class TestHeldOutSeason(TestCase):
     def test_full_season_has_no_shared_matches_or_super_overs(self):
-        train, test = split_seasons(load_data(), pd.read_csv(MATCH_PATH))
+        matches = pd.read_csv(MATCH_PATH)
+        train, test = split_seasons(load_data(), matches)
+        recent = matches.loc[matches.season.gt(2017), "match_id"]
+        self.assertFalse(recent.empty)
+        self.assertFalse(train.match_id.isin(recent).any())
+        self.assertFalse(test.match_id.isin(recent).any())
         self.assertTrue(set(train.match_id).isdisjoint(test.match_id))
         self.assertLess(train.date.max(), test.date.min())
         self.assertEqual((train.match_id.nunique(), len(train)), (577, 136530))

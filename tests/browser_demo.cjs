@@ -19,8 +19,8 @@ async function check(browser, width, demo) {
     () => document.documentElement.scrollWidth <= window.innerWidth
   ));
 
-  assert.match(await text("insight"), /39.37/);
-  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["140.74", "101.37"]);
+  assert.match(await text("insight"), /32\.08/);
+  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["104.48", "136.56"]);
   assert.ok(await page.locator("#versus").isVisible());
   const theme = page.locator("#themes summary");
   await theme.press("Enter");
@@ -58,12 +58,12 @@ async function check(browser, width, demo) {
   await page.click("#reset");
   assert.match(await text("sensitivity"), /order holds/);
   await page.click("#omission summary");
-  assert.equal(await page.locator("#omit option").count(), 21);
+  assert.equal(await page.locator("#omit option").count(), 34);
   await select("omit", "55");
-  assert.match(await text("recalculated"), /30\.57 runs per 100 balls lower against RA Jadeja/);
+  assert.match(await text("recalculated"), /24\.09 runs per 100 balls lower against RA Jadeja/);
   await select("omit", "388");
-  assert.match(await text("recalculated"), /48\.63 runs per 100 balls lower against RA Jadeja/);
-  assert.match(await text("insight"), /39.37/);
+  assert.match(await text("recalculated"), /39\.71 runs per 100 balls lower against RA Jadeja/);
+  assert.match(await text("insight"), /32\.08/);
   await noOverflow();
   await page.click("#availability summary");
   await page.click("#usePair");
@@ -77,8 +77,8 @@ async function check(browser, width, demo) {
   assert.equal(await page.locator("#leaders .small").count(), 0);
   assert.match(await text("excluded"), /PV Tambe \(27\)/);
   await page.click("#example");
-  assert.match(await text("leaders"), /A Mishra \(110.87/);
-  assert.match(await text("leaders"), /RA Jadeja \(6.82/);
+  assert.match(await text("leaders"), /A Mishra \(117\.91/);
+  assert.match(await text("leaders"), /A Mishra \(7\.46/);
   assert.match(await text("sensitivity"), /match 410 reverses/);
   await page.click("#availability summary");
   await select("candidate", "PP Chawla");
@@ -86,7 +86,7 @@ async function check(browser, width, demo) {
   assert.match(await text("leaders"), /PP Chawla \(8.33/);
   assert.equal(await page.locator("#list tbody tr").count(), 3);
   await page.getByRole("button", {name: "Remove PP Chawla"}).click();
-  assert.match(await text("leaders"), /RA Jadeja \(6.82/);
+  assert.match(await text("leaders"), /A Mishra \(7\.46/);
   await noOverflow();
 
   await cutoff(45);
@@ -94,9 +94,9 @@ async function check(browser, width, demo) {
   assert.equal(await page.locator("#omission").isVisible(), false);
   assert.equal(await page.locator("#two").isVisible(), false);
   assert.equal(await page.locator("#sensitivity").isVisible(), false);
-  await cutoff(47);
+  await cutoff(68);
   assert.match(await text("insight"), /No selected bowler/);
-  assert.match(await text("reference"), /146.90/);
+  assert.match(await text("reference"), /153\.48/);
   assert.equal(await page.locator("#leaders").isVisible(), false);
   await page.click("#reset");
   await select("innings", "2");
@@ -108,26 +108,25 @@ async function check(browser, width, demo) {
   assert.equal(await page.locator("#innings").inputValue(), "2");
   assert.match(await text("leaders"), /RA Jadeja \(97.37/);
   await noOverflow();
-  assert.match(await text("reference"), /126.25/);
+  assert.match(await text("reference"), /126\.85/);
   await page.click("#clear");
   assert.equal(await page.locator("#first").inputValue(), "A Mishra");
-  await page.click("#example");
+  await page.click("#reset");
   await page.click("#availability summary");
-  await page.click("#clear");
-  for (const name of ["AR Patel", "Harbhajan Singh"]) {
+  for (const name of ["RD Chahar", "AR Patel"]) {
     await select("candidate", name);
     await page.click("#add");
   }
-  assert.match(await text("leaders"), /Harbhajan Singh \(100\.00\)/);
-  assert.match(await text("leaders"), /AR Patel \(100\.00\) Small sample/);
-  assert.match(await text("leaders"), /AR Patel \(16\.67\) Small sample/);
+  assert.match(await text("leaders"), /AR Patel \(100\.00\)/);
+  assert.match(await text("leaders"), /RD Chahar \(100\.00\)/);
+  assert.equal(await page.locator("#first").inputValue(), "AR Patel");
   await page.goto(demo + "?example=watson#omission");
   assert.equal(await page.locator("#omit").isVisible(), true);
   assert.equal(await page.locator("#omit").inputValue(), "410");
   assert.match(await text("recalculated"), /RA Jadeja · 40 off 37 · Strike rate 108\.11/);
-  assert.match(await text("recalculated"), /2\.76 runs per 100 balls lower against RA Jadeja/);
+  assert.match(await text("recalculated"), /9\.80 runs per 100 balls lower against RA Jadeja/);
   await select("omit", "261");
-  assert.match(await text("recalculated"), /34\.58 runs per 100 balls lower against A Mishra/);
+  assert.match(await text("recalculated"), /27\.54 runs per 100 balls lower against A Mishra/);
   await noOverflow();
 
   await page.click("#reset");
@@ -139,6 +138,21 @@ async function check(browser, width, demo) {
   await page.click("#omission summary");
   assert.equal(await page.locator("#omit").inputValue(), "611");
   assert.equal((await text("recalculated")).match(/No balls left to compare/g).length, 2);
+  await page.goto(demo + "?season=2025&minimum=20");
+  assert.equal(await text("matches"), "1,169");
+  assert.equal(await text("years"), "2008–2025");
+  assert.equal(await page.locator("#season option").count(), 19);
+  assert.equal(await page.locator("#season").inputValue(), "2025");
+  assert.equal(await page.locator("#minimum").inputValue(), "20");
+  assert.match(await text("context"), /12 matches/);
+  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["135.00", "120.00"]);
+  await page.click("#evidence summary");
+  assert.match(await text("log"), /2025-06-03/);
+  assert.match(await text("log"), /1473511/);
+  await noOverflow();
+  await page.click("#reset");
+  assert.equal(await page.locator("#season").inputValue(), "");
+  assert.match(await text("context"), /183 matches/);
   assert.deepEqual(errors, []);
   await page.close();
   console.log("Passed offline at " + width + "px");
@@ -153,7 +167,7 @@ async function restrictedStorage(browser, demo) {
   await page.click("#themes summary");
   await page.click('button[data-theme="day"]');
   assert.equal(await page.locator("html").getAttribute("data-theme"), "day");
-  assert.match(await page.locator("#insight").innerText(), /39.37/);
+  assert.match(await page.locator("#insight").innerText(), /32\.08/);
   assert.equal(await page.locator(".fill").first().evaluate(el => getComputedStyle(el).animationName), "none");
   await page.click("#guide");
   assert.ok(await page.locator("#method p").first().isVisible());

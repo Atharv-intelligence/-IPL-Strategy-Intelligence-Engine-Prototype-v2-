@@ -50,9 +50,7 @@ def create_wicket_feature(df):
 
 if __name__ == "__main__":
 
-    file_path = "data/raw/deliveries (2).csv"
-
-    data = load_data(file_path)
+    data = load_data()
 
     data = create_phase_feature(data)
 

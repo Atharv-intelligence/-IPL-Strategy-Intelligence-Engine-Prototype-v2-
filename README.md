@@ -4,15 +4,17 @@
 
 **[Open IPL Matchup Lab](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/)** · [Read the one-minute case study](docs/case-study.md) · [Download the offline demo](https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/raw/refs/heads/main/docs/ipl-matchups.zip)
 
-Start with Kohli, then [try Watson without match 410](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?example=watson#omission). The result for Watson reverses when you leave out that one match. The browser demo includes all 461 batters and needs no login. To use it offline, unzip the download and open `ipl-matchups.html` with JavaScript enabled.
+The explorer covers **1,169 IPL matches from 2008 through 2025**, with 702 batters and 549 bowlers. [Open the 2025 season](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&minimum=20) to compare Kohli against PWH de Silva and YS Chahal in the middle overs. Both have 20 balls in this view. The usual 24-ball cutoff would hide both. Open the log to find Chahal’s 13 balls in the final.
 
-![In overs 7–15 Kohli scored at 101.37 against Jadeja and 140.74 against Mishra. His overall rate for these overs was 125.93.](docs/kohli-middle-overs.svg)
+The browser demo needs no login. For offline use, unzip the download and open `ipl-matchups.html` with JavaScript enabled.
+
+![In overs 7–15 Kohli scored at 104.48 against Jadeja and 136.56 against Mishra. His overall rate for these overs was 124.87.](docs/kohli-middle-overs.svg)
 
 ## A decision you can check
 
-In the bundled IPL records, **RA Jadeja** conceded 74 runs off Kohli’s bat in 73 balls across 10 matches. **A Mishra** conceded 114 in 81 across 11 matches. These are the two bowlers Kohli faced most in overs 7–15.
+Across all 18 seasons, **RA Jadeja** conceded 140 runs off Kohli’s bat in 134 balls across 19 matches. **A Mishra** conceded 127 in 93 across 15 matches. These are the two bowlers Kohli faced most in overs 7–15.
 
-If the goal is to slow scoring, I’d review Jadeja’s spells first. Kohli scored **39.37 fewer runs per 100 balls** against him in this sample. Both matchups get the same broad “Balanced” label, which is why the explorer puts the figures side by side. With only two dismissals against Jadeja and one against Mishra, there’s little evidence to separate them on wicket-taking alone.
+If the goal is to slow scoring, I’d review Jadeja’s spells first. Kohli scored **32.08 fewer runs per 100 balls** against him in this sample. Both bowlers dismissed Kohli three times, which gives us limited evidence for separating them on wicket-taking.
 
 [Reproduce in SQLite](docs/sql.md) · [Check the tests](tests/test_explorer.py) · [Inspect the comparison logic](recommendation_engine/recommendations.py) · [Review the delivery rules](analytics/feature_engineering.py)
 
@@ -22,14 +24,14 @@ Select **SR Watson**, **Middle**, both innings and a **24-ball minimum**. Under 
 
 | Bowler | Runs | Balls | Matches | Batting strike rate | Dismissals | Dismissals per 100 balls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| A Mishra | 51 | 46 | 8 | 110.87 | 1 | 2.17 |
+| A Mishra | 79 | 67 | 12 | 117.91 | 5 | 7.46 |
 | RA Jadeja | 57 | 44 | 6 | 129.55 | 3 | 6.82 |
 
-**For containment, review Mishra’s spells first. For wickets, review Jadeja’s.** The evidence is thin. In the match log, Watson took 17 off seven against Jadeja in match 410. Without that match, Jadeja’s figure becomes 40 off 37 (108.11), below Mishra’s 110.87. The explorer repeats this check for every match in the displayed pair, removing it from both records together. It keeps the pair fixed even if the remaining sample falls below the cutoff.
+**Mishra has the lower scoring rate, but removing either of two games reverses the result.** Watson took 17 off seven against Jadeja in match 410. [Leave out that match](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?example=watson#omission) and Jadeja’s figure becomes 40 off 37 (108.11), below Mishra’s 117.91. Leaving out match 533 instead also reverses the order.
 
 In the browser, open **What changes without one match?** and select any fixture to see both recalculated rates. The main cards and log keep the original totals.
 
-Add **PP Chawla** to see why the denominator matters. He also took three wickets, in just 36 balls, but Watson scored 61 runs against him. The shortlist shows the lowest scoring rate and the most dismissals per 100 balls faced, including ties. It lists bowlers below the cutoff separately. The reference still covers all bowlers Watson faced under the match filters.
+Add **PP Chawla** to see why the denominator matters. He took three wickets in just 36 balls, but Watson scored 61 runs against him. The shortlist shows the lowest scoring rate and the most dismissals per 100 balls faced, including ties. It lists bowlers below the cutoff separately. The reference still covers all bowlers Watson faced under the match filters.
 
 ## Run the Streamlit app
 
@@ -42,25 +44,24 @@ python -m pip install -r requirements.txt
 python -m streamlit run app/Home.py
 ```
 
-On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The app uses [the included deliveries file](data/raw/deliveries%20%282%29.csv). No database setup or model training is required.
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The app reads both [bundled delivery files](data/raw/) directly. No database setup or model training is required.
 
 1. The explorer opens on **V Kohli**, **Middle**, and a **24-ball minimum**. The two largest qualifying samples appear first.
 2. Change the batter, the phase, or either bowler. Switch to **Powerplay** to see how the available comparisons change.
-3. Raise the minimum to **81** for Kohli in the middle overs. Only Mishra remains. The reference rate still includes every bowler Kohli faced in the phase.
+3. Raise the minimum to **134** for Kohli in the middle overs. Only Jadeja remains. The reference rate still includes every bowler Kohli faced in the phase.
 
 ### Does the comparison hold in a chase?
 
 Choose **V Kohli**, **Middle**, **Chasing** and a **24-ball minimum**.
-Kohli scored 37 from 38 against Jadeja in four matches and 69 from 51
-against Mishra in seven. Expand the match log to see dates, venues and
-dismissals. The reference rate uses all 1,063 runs from 842 balls in
+Kohli scored 37 from 38 against Jadeja in four matches and 78 from 58
+against Mishra in nine. Expand the match log to see dates, venues and
+dismissals. The reference rate uses all 1,871 runs from 1,475 balls in
 this selection. Pick one or more seasons and venues to narrow it further.
 
 The [match index](data/raw/match_index.csv) contains the ID, season, date,
-two teams and venue from the original IPL matches file (`matches (1).csv`).
-The explorer checks that each delivery matches a unique fixture and that
-both teams agree in either batting order. Match IDs start with 2017 in this
-file, so the log sorts by date. Venue labels follow the source as supplied.
+two teams and venue. The explorer checks that each delivery matches a unique
+fixture and that both teams agree in either batting order. The log sorts by
+date because the source IDs are not chronological.
 
 Run `python -m unittest discover -s tests -v` to check the calculations and exercise the app controls.
 
@@ -84,7 +85,9 @@ For an optional browser test with Node.js and Chrome installed, run `npm install
 
 ## What the figures mean
 
-The source contains 150,460 delivery records across 636 matches from 2008 to 2017. Player names follow the file. The analysis uses fixed windows of overs 1–6, 7–15 and 16–20, including in shortened innings. Chasing means the second innings. The filters do not adjust for field settings, required run rate or wickets remaining.
+The two files contain 278,205 delivery records. The original 2008–2017 CSV contributes 150,460 and the 2018–2025 extension contributes 127,745. The extension uses [Cricsheet](https://cricsheet.org/downloads/) data under the [Open Data Commons Attribution License 1.0](https://opendatacommons.org/licenses/by/1-0/). See [data sources and rebuild instructions](data/README.md) for coverage, player aliases and treatment of interrupted games.
+
+The analysis uses fixed windows of overs 1–6, 7–15 and 16–20, including in shortened innings. Chasing means the second innings. The filters do not adjust for field settings, required run rate or wickets remaining.
 
 The reference strike rate is **100 × total batter runs ÷ total balls faced** in the chosen phase, calculated before filtering bowlers. The 24-ball default is an adjustable display filter. It does not establish statistical confidence.
 

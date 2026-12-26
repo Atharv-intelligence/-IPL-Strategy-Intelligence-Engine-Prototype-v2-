@@ -8,7 +8,7 @@ import pandas as pd
 from analytics.feature_engineering import create_phase_feature
 from analytics.matchup_analysis import create_matchup_stats
 from analytics.preprocessing import load_data
-from analytics.sqlite_check import DATA, QUERY, load_deliveries
+from analytics.sqlite_check import QUERY, load_dataset, load_deliveries
 
 
 class TestSQLiteMatchups(TestCase):
@@ -16,8 +16,7 @@ class TestSQLiteMatchups(TestCase):
     def setUpClass(cls):
         cls.db = sqlite3.connect(":memory:")
         cls.addClassCleanup(cls.db.close)
-        with DATA.open(encoding="utf-8", newline="") as stream:
-            load_deliveries(cls.db, stream)
+        load_dataset(cls.db)
 
     def test_every_pair_matches_the_app_by_phase_and_inning(self):
         data = create_phase_feature(load_data())
@@ -40,17 +39,17 @@ class TestSQLiteMatchups(TestCase):
                     )
 
     def test_kohli_cutoff_keeps_all_bowlers_in_the_reference(self):
-        params = dict(batter="V Kohli", phase="Middle", inning=None, min_balls=73)
+        params = dict(batter="V Kohli", phase="Middle", inning=None, min_balls=93)
         rows = self.db.execute(QUERY, params).fetchall()
         self.assertEqual([row[1:6] for row in rows], [
-            ("A Mishra", 11, 114, 81, 1), ("RA Jadeja", 10, 74, 73, 2),
+            ("RA Jadeja", 19, 140, 134, 3), ("A Mishra", 15, 127, 93, 3),
         ])
-        self.assertAlmostEqual(rows[0][-1], 100 * 2268 / 1801)
-        params.update(inning=2, min_balls=51)
+        self.assertAlmostEqual(rows[0][-1], 100 * 4037 / 3233)
+        params.update(inning=2, min_balls=58)
         chase = self.db.execute(QUERY, params).fetchall()
-        self.assertEqual([row[1:6] for row in chase], [("A Mishra", 7, 69, 51, 1)])
-        self.assertAlmostEqual(chase[0][-1], 100 * 1063 / 842)
-        params.update(min_balls=52)
+        self.assertEqual([row[1:6] for row in chase], [("A Mishra", 9, 78, 58, 2)])
+        self.assertAlmostEqual(chase[0][-1], 100 * 1871 / 1475)
+        params.update(min_balls=59)
         self.assertEqual(self.db.execute(QUERY, params).fetchall(), [])
 
     def test_wide_only_stumping_has_no_batting_rate(self):

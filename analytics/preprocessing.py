@@ -4,6 +4,7 @@ import pandas as pd
 
 
 DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "raw" / "deliveries (2).csv"
+RECENT_PATH = DATA_PATH.with_name("deliveries_2018_2025.csv.gz")
 MATCH_PATH = DATA_PATH.with_name("match_index.csv")
 REQUIRED_COLUMNS = {
     "match_id", "over", "batsman", "bowler", "batsman_runs", "wide_runs",
@@ -11,8 +12,15 @@ REQUIRED_COLUMNS = {
 }
 
 
-def load_data(filepath=DATA_PATH):
-    """Read raw deliveries. Derived features such as is_wicket are not inputs."""
+def load_data(filepath=None):
+    """Load both IPL extracts by default. Explicit inputs remain single-file reads."""
+    if filepath is None:
+        original, recent = load_data(DATA_PATH), load_data(RECENT_PATH)
+        if not original.columns.equals(recent.columns):
+            raise ValueError("Delivery extracts have different columns.")
+        if recent["match_id"].isin(original["match_id"]).any():
+            raise ValueError("Delivery extracts contain overlapping matches.")
+        return pd.concat([original, recent], ignore_index=True)
     df = pd.read_csv(filepath)
     missing = REQUIRED_COLUMNS.difference(df.columns)
     if missing:

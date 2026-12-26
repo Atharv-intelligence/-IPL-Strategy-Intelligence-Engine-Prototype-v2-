@@ -14,6 +14,8 @@ The simple rules use median batter runs and the share of deliveries with a credi
 
 ### How the test works
 
+The explorer includes seasons through 2025. This benchmark stays fixed at 2008–2017 so its original scores remain reproducible. All later fixtures are excluded before training and evaluation.
+
 - **Train** on 136,530 deliveries in 577 matches from 2008–2016. **Test** on all 13,849 deliveries in 59 matches from 2017. The split uses the match index because IDs start with 2017. No match crosses the split.
 - Count each regulation delivery attempt, including wides and no-balls. Runs come off the bat. Dismissals count only wickets credited to the bowler against the striker, including stumpings off wides and excluding run-outs. Only 650 test deliveries (4.69%) met that definition. Calling every delivery a non-wicket would give 95.31% accuracy.
 - The forests use the over, phase, batter and bowler. The encoder learns categories from training data only. A new player gets zeros for that role. The data contain 3,613 test deliveries with an unseen batter or bowler. Neither model observes field settings, the score or the required run rate.

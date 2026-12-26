@@ -2,16 +2,18 @@
 
 import argparse
 import csv
+import gzip
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "raw" / "deliveries (2).csv"
+RECENT = DATA.with_name("deliveries_2018_2025.csv.gz")
 QUERY = Path(__file__).with_name("matchups.sql").read_text(encoding="utf-8")
 
 
-def load_deliveries(db, stream):
+def load_deliveries(db, *streams):
     """Import raw CSV fields independently of the app's derived features."""
     db.execute("""
         CREATE TEMP TABLE deliveries (
@@ -21,12 +23,22 @@ def load_deliveries(db, stream):
             player_dismissed TEXT, dismissal_kind TEXT
         )
     """)
-    db.executemany("""
-        INSERT INTO deliveries VALUES (
-            :match_id, :inning, :over, :batsman, :bowler, :batsman_runs,
-            :wide_runs, :is_super_over, :player_dismissed, :dismissal_kind
-        )
-    """, csv.DictReader(stream))
+    for stream in streams:
+        db.executemany("""
+            INSERT INTO deliveries VALUES (
+                :match_id, :inning, :over, :batsman, :bowler, :batsman_runs,
+                :wide_runs, :is_super_over, :player_dismissed, :dismissal_kind
+            )
+        """, csv.DictReader(stream))
+
+
+def load_dataset(db):
+    """Read both snapshots without unpacking the second CSV on disk."""
+    with (
+        DATA.open(encoding="utf-8", newline="") as original,
+        gzip.open(RECENT, "rt", encoding="utf-8", newline="") as recent,
+    ):
+        load_deliveries(db, original, recent)
 
 
 def main():
@@ -41,8 +53,7 @@ def main():
 
     with closing(sqlite3.connect(":memory:")) as db:
         db.row_factory = sqlite3.Row
-        with DATA.open(encoding="utf-8", newline="") as source:
-            load_deliveries(db, source)
+        load_dataset(db)
         rows = db.execute(QUERY, vars(args)).fetchall()
 
     if not rows:
