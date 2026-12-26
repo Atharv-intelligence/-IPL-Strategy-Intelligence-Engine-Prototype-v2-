@@ -1,6 +1,7 @@
 """Refresh the offline explorer from the same regulation records as Streamlit."""
 
 import json
+from base64 import b64encode
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -15,6 +16,7 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 PAGE = DOCS / "index.html"
 ARCHIVE = DOCS / "ipl-matchups.zip"
 DATA_TAG = '<script type="application/json" id="records">'
+STYLE_TAG = '<link rel="stylesheet" href="matchup.css">'
 
 
 def export_data(deliveries, matches):
@@ -47,13 +49,36 @@ def render(page, data):
     return f"{before}{DATA_TAG}\n{payload}\n</script>{tail}"
 
 
+def standalone(page):
+    """Inline the site stylesheet, artwork and licensed fonts for offline use."""
+    before, after = page.split(STYLE_TAG)
+    css = (DOCS / "matchup.css").read_text(encoding="utf-8")
+    assets = DOCS / "assets"
+    for name, mime in [
+        ("stadium.jpg", "image/jpeg"),
+        ("inter.woff2", "font/woff2"),
+        ("barlow.woff2", "font/woff2"),
+    ]:
+        url = f'url("assets/{name}")'
+        if url not in css:
+            raise ValueError(f"Missing asset reference in matchup.css: {url}")
+        encoded = b64encode((assets / name).read_bytes()).decode("ascii")
+        css = css.replace(url, f'url("data:{mime};base64,{encoded}")')
+    licenses = "\n".join(
+        (assets / f"{font}-LICENSE.txt").read_text(encoding="utf-8")
+        for font in ("inter", "barlow")
+    )
+    return f"{before}<style>\n/*\n{licenses}\n*/\n{css}\n</style>{after}"
+
+
 def main():
     data = export_data(load_data(), pd.read_csv(MATCH_PATH))
     page = render(PAGE.read_text(encoding="utf-8"), data)
+    offline = standalone(page)
     PAGE.write_bytes(page.encode("utf-8"))
     # A fixed member timestamp keeps rebuilds independent of the system clock.
     with ZipFile(ARCHIVE, "w") as archive:
-        archive.writestr(ZipInfo("ipl-matchups.html"), page.encode("utf-8"), compress_type=ZIP_DEFLATED)
+        archive.writestr(ZipInfo("ipl-matchups.html"), offline.encode("utf-8"), compress_type=ZIP_DEFLATED)
     print(f"Built {PAGE.name} and {ARCHIVE.name} for {len(data['batters'])} batters.")
 
 

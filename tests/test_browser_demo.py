@@ -1,11 +1,12 @@
 import json
+import re
 from collections import defaultdict
 from unittest import TestCase
 from zipfile import ZipFile
 
 import pandas as pd
 
-from analytics.build_demo import ARCHIVE, DATA_TAG, PAGE, export_data, render
+from analytics.build_demo import ARCHIVE, DATA_TAG, PAGE, export_data, render, standalone
 from analytics.preprocessing import MATCH_PATH, load_data
 from recommendation_engine.recommendations import compare_bowlers
 
@@ -22,9 +23,20 @@ class TestBrowserDemo(TestCase):
         self.assertEqual(rebuilt, self.page, "Refresh the demo with python -m analytics.build_demo")
         with ZipFile(ARCHIVE) as archive:
             self.assertEqual(archive.namelist(), ["ipl-matchups.html"])
-            self.assertEqual(archive.read("ipl-matchups.html"), self.page.encode("utf-8"))
-        self.assertNotIn("<script src=", self.page)
-        self.assertNotIn("<link rel=\"stylesheet\"", self.page)
+            offline = archive.read("ipl-matchups.html").decode("utf-8")
+        self.assertTrue(offline == standalone(self.page), "Rebuild the offline ZIP")
+        resources = re.findall(r"<(?:script|img|link)\b[^>]*\s(?:src|href)=(\S+)", offline, re.I)
+        for url in resources:
+            self.assertTrue(url.lstrip("\"'").startswith("data:"), url[:60])
+        css = offline.split("<style>", 1)[1].split("</style>", 1)[0]
+        self.assertNotIn("@import", css)
+        for url in re.findall(r"url\(([^)]+)\)", css):
+            self.assertTrue(url.strip(" \"'").startswith(("data:", "#")), url[:60])
+        self.assertIn("data:image/jpeg;base64,", css)
+        self.assertEqual(css.count("data:font/woff2;base64,"), 2)
+        for font in ("inter", "barlow"):
+            license_path = PAGE.parent / "assets" / f"{font}-LICENSE.txt"
+            self.assertIn(license_path.read_text(encoding="utf-8"), css)
 
     def test_exported_records_reconcile_to_the_explorer(self):
         for batter, phase, innings in [

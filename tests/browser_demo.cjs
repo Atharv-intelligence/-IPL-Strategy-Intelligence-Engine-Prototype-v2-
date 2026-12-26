@@ -4,13 +4,14 @@ const {resolve} = require("node:path");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright");
 
-async function check(browser, width) {
+async function check(browser, width, demo) {
   const page = await browser.newPage({offline: true, viewport: {width, height: 900}});
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(5000);
-  const demo = pathToFileURL(resolve(__dirname, "../docs/index.html")).href;
   await page.goto(demo);
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(await page.evaluate(() => Array.from(document.fonts, face => face.status)), ["loaded", "loaded"]);
   const text = id => page.locator("#" + id).innerText();
   const select = (id, value) => page.selectOption("#" + id, value);
   const cutoff = value => page.locator("#minimum").fill(String(value));
@@ -19,6 +20,42 @@ async function check(browser, width) {
   ));
 
   assert.match(await text("insight"), /39.37/);
+  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["140.74", "101.37"]);
+  assert.ok(await page.locator("#versus").isVisible());
+  const theme = page.locator("#themes summary");
+  await theme.press("Enter");
+  await page.locator('button[data-theme="sunset"]').press("Enter");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "sunset");
+  assert.ok(await theme.evaluate(button => document.activeElement === button));
+  await page.reload();
+  assert.equal(await page.locator('button[aria-pressed="true"]').textContent(), "Sunset");
+  await theme.click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".menu").isVisible(), false);
+  await select("phase", "Death");
+  assert.equal(await page.locator("#versus").isVisible(), false);
+  assert.equal(await page.locator("#two").isVisible(), false);
+  assert.match(await text("warning"), /Small sample/);
+  await cutoff(26);
+  for (const id of ["one", "two", "omission", "qualifiers", "evidence"]) {
+    assert.equal(await page.locator("#" + id).isVisible(), false);
+  }
+  await page.click("#reset");
+  await select("batter", "X Thalaivan Sargunam");
+  assert.match(await text("tradeoff"), /minimum to 4/);
+  await cutoff(4);
+  assert.match(await text("insight"), /same rate/);
+  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["75.00", "75.00"]);
+  await noOverflow();
+  await page.click("#reset");
+  await select("phase", "");
+  await page.click("#refine summary");
+  await select("venue", "Punjab Cricket Association IS Bindra Stadium, Mohali");
+  await cutoff(5);
+  await page.click("#refine summary");
+  await page.click("#evidence summary");
+  await noOverflow();
+  await page.click("#reset");
   assert.match(await text("sensitivity"), /order holds/);
   await page.click("#omission summary");
   assert.equal(await page.locator("#omit option").count(), 21);
@@ -66,6 +103,11 @@ async function check(browser, width) {
   await page.click("#availability summary");
   await page.click("#usePair");
   assert.match(await text("leaders"), /RA Jadeja \(97.37/);
+  await theme.click();
+  await page.locator('button[data-theme="day"]').click();
+  assert.equal(await page.locator("#innings").inputValue(), "2");
+  assert.match(await text("leaders"), /RA Jadeja \(97.37/);
+  await noOverflow();
   assert.match(await text("reference"), /126.25/);
   await page.click("#clear");
   assert.equal(await page.locator("#first").inputValue(), "A Mishra");
@@ -102,10 +144,28 @@ async function check(browser, width) {
   console.log("Passed offline at " + width + "px");
 }
 
+async function restrictedStorage(browser, demo) {
+  const page = await browser.newPage({offline: true, reducedMotion: "reduce"});
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {get() { throw new Error("Storage disabled"); }});
+  });
+  await page.goto(demo);
+  await page.click("#themes summary");
+  await page.click('button[data-theme="day"]');
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "day");
+  assert.match(await page.locator("#insight").innerText(), /39.37/);
+  assert.equal(await page.locator(".fill").first().evaluate(el => getComputedStyle(el).animationName), "none");
+  await page.click("#guide");
+  assert.ok(await page.locator("#method p").first().isVisible());
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch({channel: "chrome"});
+  const demo = pathToFileURL(resolve(process.argv[2] || resolve(__dirname, "../docs/index.html"))).href;
   try {
-    for (const width of [390, 1280]) await check(browser, width);
+    for (const width of [320, 390, 1280]) await check(browser, width, demo);
+    await restrictedStorage(browser, demo);
   } finally {
     await browser.close();
   }

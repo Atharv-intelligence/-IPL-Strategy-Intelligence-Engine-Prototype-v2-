@@ -76,9 +76,11 @@ I tested two Random Forest models on all **59 matches from 2017** after training
 
 ## Rebuild the browser demo
 
-Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and packages the page in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
+Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and bundles the stylesheet, stadium artwork and licensed fonts into one HTML file in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
 
-For an optional browser test with Node.js and Chrome installed, run `npm install --no-save --package-lock=false playwright` and `node tests/browser_demo.cjs`. It checks the offline controls at 390 and 1280 pixels wide.
+Use the palette icon to switch between Floodlights, Sunset and Day match without changing the selected players. The browser remembers the theme when local storage is available. The page serves [Inter](docs/assets/inter-LICENSE.txt) and [Barlow Condensed](docs/assets/barlow-LICENSE.txt) locally from [Fontsource](https://fontsource.org/). The ZIP includes both font licenses.
+
+For an optional browser test with Node.js and Chrome installed, run `npm install --no-save --package-lock=false playwright` and `node tests/browser_demo.cjs`. It checks the local page at 320, 390 and 1280 pixels wide, including theme selection, reduced motion and match filters. To check the download, unzip it and pass the path to the extracted file as the final argument to `node tests/browser_demo.cjs`.
 
 ## What the figures mean
 
