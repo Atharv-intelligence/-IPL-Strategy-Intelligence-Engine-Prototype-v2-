@@ -55,6 +55,16 @@ def bowling_options(pairs, available, minimum):
     return options, excluded
 
 
+def comparison_cutoff(records, available, minimum):
+    """Highest lower minimum that admits two bowlers under the current filters."""
+    if available:
+        records = records.loc[records["bowler"].isin(available)]
+    if len(records) < 2:
+        return None
+    cutoff = records["balls_faced"].nlargest(2).iloc[1]
+    return int(cutoff) if 0 < cutoff < minimum else None
+
+
 def scoring_sensitivity(log, first, second):
     """Check the scoring order after removing each shared or separate match once."""
     selected = log.loc[log["bowler"].isin([first, second])]

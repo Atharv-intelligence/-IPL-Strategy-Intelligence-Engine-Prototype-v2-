@@ -7,7 +7,9 @@ from streamlit.testing.v1 import AppTest
 from analytics.feature_engineering import regulation_balls
 from analytics.import_cricsheet import EXPECTED
 from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
-from recommendation_engine.recommendations import bowling_options, compare_bowlers, scoring_sensitivity
+from recommendation_engine.recommendations import (
+    bowling_options, compare_bowlers, comparison_cutoff, scoring_sensitivity,
+)
 
 
 class TestComparisons(TestCase):
@@ -73,6 +75,18 @@ class TestComparisons(TestCase):
         self.assertTrue(missing.empty)
         self.assertIsNone(rate)
 
+    def test_comparison_cutoff_requires_two_positive_records_and_respects_ties(self):
+        records = pd.DataFrame({
+            "bowler": ["A", "B", "C", "D", "E"], "balls_faced": [2, 0, 30, 10, 10],
+        })
+        self.assertEqual(comparison_cutoff(records, [], 24), 10)
+        self.assertEqual(comparison_cutoff(records, ["D", "E"], 24), 10)
+        self.assertEqual(comparison_cutoff(records, ["A", "D", "Missing"], 24), 2)
+        self.assertIsNone(comparison_cutoff(records, ["A", "B", "Missing"], 24))
+        self.assertIsNone(comparison_cutoff(records, ["Missing"], 24))
+        self.assertIsNone(comparison_cutoff(pd.DataFrame(columns=records.columns), [], 24))
+        self.assertIsNone(comparison_cutoff(records, [], 10))
+
     def test_shortlist_separates_runs_from_dismissals_and_reports_exclusions(self):
         pairs, reference = compare_bowlers(self.data, "SR Watson", "Middle", 1)
         names = ["RA Jadeja", "PP Chawla", "No record", "A Mishra"]
@@ -126,11 +140,36 @@ class TestExplorerApp(TestCase):
         home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
         app = AppTest.from_file(str(home), default_timeout=30).run()
         app.multiselect[0].select(2025).run()
-        app.slider[0].set_value(20).run()
+        self.assertEqual(app.slider[0].value, 24)
+        self.assertFalse(app.metric)
+        self.assertIn("Small sample", app.caption[-1].value)
+        self.assertEqual(app.button[0].label, "Compare at 20 balls")
+        app.button[0].click().run()
         self.assertFalse(app.exception)
+        self.assertEqual(app.slider[0].value, 20)
+        self.assertEqual(app.multiselect[0].value, [2025])
+        self.assertFalse(app.button)
         self.assertEqual([m.value for m in app.metric], ["135.00", "120.00"])
         self.assertIn("132.02", app.caption[1].value)
         self.assertIn(1473511, app.dataframe[0].value["Match ID"].values)
+
+    def test_one_bowler_recovery_keeps_the_shortlist_and_never_offers_zero_balls(self):
+        home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
+        app = AppTest.from_file(str(home), default_timeout=30).run()
+        app.multiselect[0].select(2025).run()
+        app.slider[0].set_value(20).run()
+        app.multiselect[2].set_value(["YS Chahal", "A Mishra"]).run()
+        self.assertEqual(len(app.metric), 1)
+        self.assertFalse(app.button)
+        app.multiselect[2].select("KA Jamieson").run()
+        self.assertEqual(app.slider[0].value, 20)
+        self.assertEqual(app.button[0].label, "Compare at 1 ball")
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.slider[0].value, 1)
+        self.assertEqual(app.multiselect[2].value, ["YS Chahal", "A Mishra", "KA Jamieson"])
+        self.assertEqual({box.value for box in app.selectbox[2:]}, {"YS Chahal", "KA Jamieson"})
+        self.assertIn("Small sample", app.warning[0].value)
 
     def test_shortlist_flags_a_sparse_leader_outside_the_displayed_pair(self):
         home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
@@ -185,8 +224,8 @@ class TestExplorerApp(TestCase):
 
         app.multiselect[0].select(2016).run()
         app.multiselect[1].select("M Chinnaswamy Stadium").run()
-        self.assertIn("14 or lower", app.info[0].value)
-        app.slider[0].set_value(8).run()
+        self.assertEqual(app.button[0].label, "Compare at 8 balls")
+        app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertIn(f"{100 * 85 / 47:.2f}", app.caption[1].value)
         self.assertEqual(set(app.dataframe[0].value["Match ID"]), {611})

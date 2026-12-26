@@ -5,7 +5,7 @@ import streamlit as st
 from analytics.matchup_analysis import create_matchup_stats
 from analytics.preprocessing import DATA_PATH, MATCH_PATH, RECENT_PATH, load_data, with_match_context
 from recommendation_engine.recommendations import (
-    batter_sample, bowling_options, rank_bowlers, scoring_sensitivity,
+    batter_sample, bowling_options, comparison_cutoff, rank_bowlers, scoring_sensitivity,
 )
 
 
@@ -62,6 +62,24 @@ def small_sample(row):
     return row.balls_faced < 24 or row.matches < 5
 
 
+def set_minimum(value):
+    st.session_state["minimum_balls"] = value
+
+
+def offer_comparison(records, available, minimum, message):
+    cutoff = comparison_cutoff(records, available, minimum)
+    if cutoff is None:
+        action = "Add another bowler or widen the match filters." if available else "Widen the match filters."
+        st.info(f"{message} {action}")
+        return
+    preview, _ = bowling_options(records, available, cutoff)
+    balls = "1 ball" if cutoff == 1 else f"{cutoff} balls"
+    st.info(f"{message} A minimum of {balls} would include {len(preview)} bowlers.")
+    if any(small_sample(row) for row in preview.itertuples()):
+        st.caption("Small sample. At least one bowler has fewer than 24 balls or five matches.")
+    st.button(f"Compare at {balls}", on_click=set_minimum, args=(cutoff,))
+
+
 def show_leaders(pairs, label, field, rate):
     st.write(f"**{label}**")
     for row in pairs.loc[pairs[field].eq(rate)].itertuples():
@@ -102,7 +120,7 @@ def render():
         "Batter", batters, index=batters.index("V Kohli") if "V Kohli" in batters else 0
     )
     phase = controls[1].selectbox("Innings phase", ["All", "Powerplay", "Middle", "Death"], index=2)
-    minimum = controls[2].slider("Minimum balls per bowler", 1, 200, 24)
+    minimum = controls[2].slider("Minimum balls per bowler", 1, 200, 24, key="minimum_balls")
     sample = filter_matches(data, batter_sample(data, batter, phase))
     available = st.multiselect(
         "Available bowlers", sorted(data["bowler"].dropna().unique()),
@@ -117,15 +135,12 @@ def render():
     if excluded:
         details = ", ".join(f"{name} ({balls})" for name, balls in excluded.items())
         st.caption(f"Below the {minimum}-ball minimum · balls faced · {details}")
-    if pairs.empty and available:
-        st.info("No selected bowler qualifies. Change your list, lower the minimum or widen the filters.")
-        return
     if pairs.empty:
-        most = sample["wide_runs"].eq(0).groupby(sample["bowler"]).sum().max()
-        if most == 0:
+        if records.empty:
             st.info("Only wides match this selection. Broaden the filters to see batting rates.")
         else:
-            st.info(f"No bowler clears this cutoff. Set the minimum to {most} or lower to see results.")
+            message = "No selected bowler qualifies." if available else "No bowler clears this cutoff."
+            offer_comparison(records, available, minimum, message)
         return
 
     st.divider()
@@ -152,7 +167,7 @@ def render():
             b = pairs.loc[pairs["bowler"].eq(second)].iloc[0]
             show_record(b)
         else:
-            st.info("Only one bowler qualifies. Add another option or widen the filters.")
+            offer_comparison(records, available, minimum, "Only one bowler qualifies.")
 
     if len(bowlers) > 1:
         slower, faster = sorted([a, b], key=lambda row: row.strike_rate)

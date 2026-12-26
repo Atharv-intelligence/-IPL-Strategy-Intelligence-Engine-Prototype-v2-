@@ -326,6 +326,14 @@ article select {
 .take .icon { color: var(--a); width: 22px; height: 22px }
 #insight { font-size: 16px; font-weight: 650; letter-spacing: -.32px }
 .take p + p { margin-top: 6px; font-size: 13px }
+#compareAt {
+  margin-top: 14px;
+  background: var(--a);
+  color: var(--bg);
+  border-color: transparent;
+  font-size: 13px;
+}
+#compareAt:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 18%, transparent) }
 #leaders { padding: 18px 0; border-top: 1px solid var(--line) }
 #leaders p { margin-top: 4px }
 #leaders .leader { margin-top: 14px; font-weight: 650; color: var(--a) }

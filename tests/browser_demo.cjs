@@ -22,6 +22,8 @@ async function check(browser, width, demo) {
   assert.match(await text("insight"), /32\.08/);
   assert.deepEqual(await page.locator(".score strong").allTextContents(), ["104.48", "136.56"]);
   assert.ok(await page.locator("#versus").isVisible());
+  const compare = page.locator("#compareAt");
+  assert.equal(await compare.isVisible(), false);
   const theme = page.locator("#themes summary");
   await theme.press("Enter");
   await page.locator('button[data-theme="sunset"]').press("Enter");
@@ -36,6 +38,7 @@ async function check(browser, width, demo) {
   assert.equal(await page.locator("#versus").isVisible(), false);
   assert.equal(await page.locator("#two").isVisible(), false);
   assert.match(await text("warning"), /Small sample/);
+  assert.equal(await compare.innerText(), "Compare at 23 balls");
   await cutoff(26);
   for (const id of ["one", "two", "omission", "qualifiers", "evidence"]) {
     assert.equal(await page.locator("#" + id).isVisible(), false);
@@ -43,7 +46,7 @@ async function check(browser, width, demo) {
   await page.click("#reset");
   await select("batter", "X Thalaivan Sargunam");
   assert.match(await text("tradeoff"), /minimum to 4/);
-  await cutoff(4);
+  await compare.click();
   assert.match(await text("insight"), /same rate/);
   assert.deepEqual(await page.locator(".score strong").allTextContents(), ["75.00", "75.00"]);
   await noOverflow();
@@ -98,6 +101,10 @@ async function check(browser, width, demo) {
   assert.match(await text("insight"), /No selected bowler/);
   assert.match(await text("reference"), /153\.48/);
   assert.equal(await page.locator("#leaders").isVisible(), false);
+  assert.equal(await compare.innerText(), "Compare at 44 balls");
+  await compare.click();
+  assert.match(await text("leaders"), /2 of 2 qualify/);
+  assert.match(await text("reference"), /153\.48/);
   await page.click("#reset");
   await select("innings", "2");
   await page.click("#availability summary");
@@ -138,6 +145,60 @@ async function check(browser, width, demo) {
   await page.click("#omission summary");
   assert.equal(await page.locator("#omit").inputValue(), "611");
   assert.equal((await text("recalculated")).match(/No balls left to compare/g).length, 2);
+  await page.goto(demo + "?season=2025");
+  assert.equal(await page.locator("#minimum").inputValue(), "24");
+  assert.equal(await page.locator("#one").isVisible(), false);
+  assert.equal(await compare.innerText(), "Compare at 20 balls");
+  assert.match(await text("warning"), /Small sample/);
+  await noOverflow();
+  await select("phase", "");
+  assert.equal(await page.locator("#minimum").inputValue(), "24");
+  // The largest record is 23 balls, which would still leave only Chahal.
+  await cutoff(23);
+  assert.match(await text("insight"), /Only YS Chahal qualifies/);
+  assert.equal(await compare.innerText(), "Compare at 20 balls");
+  await compare.press("Enter");
+  assert.equal(await page.locator("#minimum").inputValue(), "20");
+  assert.equal(await page.locator("#season").inputValue(), "2025");
+  assert.equal(await page.locator("#phase").inputValue(), "");
+  assert.equal(await page.locator("#first").inputValue(), "YS Chahal");
+  assert.equal(await page.locator("#second").inputValue(), "PWH de Silva");
+  assert.ok(await page.locator("#first").evaluate(el => el === document.activeElement));
+  assert.equal(await compare.isVisible(), false);
+  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["152.17", "135.00"]);
+  assert.match(await text("warning"), /Small sample/);
+  await noOverflow();
+
+  await select("phase", "Middle");
+  await cutoff(24);
+  await select("batter", "SA Yadav");
+  assert.match(await text("tradeoff"), /minimum to 17 balls to include 5 bowlers/);
+  await compare.click();
+  assert.equal(await page.locator("#list tbody tr").count(), 5);
+  await select("batter", "Akash Madhwal");
+  assert.equal(await compare.innerText(), "Compare at 1 ball");
+  await select("batter", "BKG Mendis");
+  assert.equal(await compare.isVisible(), false);
+  assert.match(await text("tradeoff"), /1 ball from MJ Santner/);
+  await select("batter", "X Thalaivan Sargunam");
+  assert.equal(await compare.isVisible(), false);
+  assert.equal(await page.locator("#warning").isVisible(), false);
+  assert.match(await text("insight"), /No balls faced/);
+
+  await select("batter", "V Kohli");
+  await page.click("#availability summary");
+  for (const name of ["RA Jadeja", "A Mishra", "MJ Santner"]) {
+    await select("candidate", name);
+    await page.click("#add");
+    assert.equal(await compare.isVisible(), name === "MJ Santner");
+  }
+  assert.equal(await compare.innerText(), "Compare at 13 balls");
+  await compare.click();
+  assert.match(await text("excluded"), /A Mishra \(0\)/);
+  assert.match(await text("leaders"), /2 of 3 qualify/);
+  assert.match(await text("reference"), /132\.02/);
+  await noOverflow();
+
   await page.goto(demo + "?season=2025&minimum=20");
   assert.equal(await text("matches"), "1,169");
   assert.equal(await text("years"), "2008–2025");

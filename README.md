@@ -50,6 +50,10 @@ On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The app reads
 2. Change the batter, the phase, or either bowler. Switch to **Powerplay** to see how the available comparisons change.
 3. Raise the minimum to **134** for Kohli in the middle overs. Only Jadeja remains. The reference rate still includes every bowler Kohli faced in the phase.
 
+If fewer than two bowlers qualify, the browser and Streamlit offer the highest minimum that admits at least two. This is the second-largest count of balls faced among the bowlers in your selection. Ties are included. The button changes only the minimum and leaves your filters and shortlist intact. If fewer than two bowlers have any balls faced, widen the filters or add another bowler.
+
+[Try the 2025 season at 24 balls](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025), then select **Compare at 20 balls**. Kohli faced 20 balls each from de Silva and Chahal in the middle overs. Both records still carry a small-sample warning.
+
 ### Does the comparison hold in a chase?
 
 Choose **V Kohli**, **Middle**, **Chasing** and a **24-ball minimum**.
