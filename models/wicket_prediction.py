@@ -1,67 +1,33 @@
-import pandas as pd
+"""Evaluate bowler-credited striker dismissals on a held-out season."""
 
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
+import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import average_precision_score, brier_score_loss
 
-from analytics.preprocessing import load_data
-from analytics.feature_engineering import (
-    create_phase_feature,
-    create_wicket_feature
-)
+from models.evaluation import FEATURES, fit_forest, load_split
 
 
-# Load data
-data = load_data("data/raw/deliveries (2).csv")
+def evaluate(train, test):
+    if train["bowler_wicket"].nunique() != 2:
+        raise ValueError("Training requires both wicket and non-wicket deliveries.")
+    model = fit_forest(RandomForestClassifier, train, "bowler_wicket")
+    actual = test["bowler_wicket"]
+    prevalence = train["bowler_wicket"].mean()
+    phase_rates = train.groupby("phase")["bowler_wicket"].mean()
+    estimates = {
+        "Training prevalence": np.full(len(test), prevalence),
+        "Training phase rate": test["phase"].map(phase_rates).fillna(prevalence),
+        "Random forest": model.predict_proba(test[FEATURES])[:, 1],
+    }
+    return {
+        name: (brier_score_loss(actual, scores), average_precision_score(actual, scores))
+        for name, scores in estimates.items()
+    }
 
-# Feature engineering
-data = create_phase_feature(data)
-data = create_wicket_feature(data)
 
-# Select features
-features = [
-    "over",
-    "phase",
-    "batsman",
-    "bowler"
-]
-
-df = data[features + ["is_wicket"]].copy()
-
-# Encode categorical variables
-encoders = {}
-
-for col in ["phase", "batsman", "bowler"]:
-    le = LabelEncoder()
-    df[col] = le.fit_transform(df[col])
-    encoders[col] = le
-
-# X and y
-X = df[features]
-y = df["is_wicket"]
-
-# Split
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.2,
-    random_state=42
-)
-
-# Model
-model = RandomForestClassifier(
-    n_estimators=100,
-    random_state=42
-)
-
-model.fit(X_train, y_train)
-
-# Predictions
-predictions = model.predict(X_test)
-
-# Accuracy
-accuracy = accuracy_score(y_test, predictions)
-
-print("\n🏏 WICKET PREDICTION MODEL")
-print(f"Accuracy: {accuracy:.4f}")
+if __name__ == "__main__":
+    train, test = load_split()
+    print(f"2017 striker dismissals credited to the bowler   {test['bowler_wicket'].sum()}")
+    print("Method                Brier ↓    Average precision ↑")
+    for name, (brier, ap) in evaluate(train, test).items():
+        print(f"{name:<20} {brier:.6f}   {ap:.6f}")

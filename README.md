@@ -66,6 +66,12 @@ Run `python -m unittest discover -s tests -v` to check the calculations and exer
 
 Run `python -m analytics.sqlite_check --inning 2 --min-balls 38` from the repository root. It uses Python’s standard library and an in-memory SQLite database. The [query](analytics/matchups.sql) calculates Kohli’s chase reference across all bowlers before applying the cutoff. The [walkthrough](docs/sql.md) explains the window function and how to check every matchup against the Python results.
 
+## Would a model improve the decision?
+
+I tested two Random Forest models on all **59 matches from 2017** after training on 577 earlier matches. For runs off the bat, predicting the training median of one run beat the forest (1.051 versus 1.162 mean absolute error). For bowler-credited dismissals, the forest barely improved on the phase baseline (0.044516 versus 0.044525 Brier score). The explorer therefore shows historical evidence only.
+
+[See the held-out results and reproduction commands](docs/evaluation.md) · [Inspect the season split](models/evaluation.py) · [Check the leakage tests](tests/test_predictions.py)
+
 ## Rebuild the browser demo
 
 Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and packages the page in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
@@ -96,5 +102,5 @@ strike rate is undefined, and the pair is excluded from rate-based rankings.
 
 - [Streamlit app](app/Home.py) opens the matchup explorer, league leaders, model notes and methodology.
 - [Analytics](analytics/) calculates rates and counts from the delivery records.
-- [Offline experiments](models/) use Random Forest models and random delivery splits. The same match can appear in training and testing, so the scores do not establish performance on future matches.
+- [Offline experiments](models/) compare runs and dismissals against training-only baselines.
 - [SQLite setup](database/db_setup.py) is optional and replaces the local `deliveries` table when run.
