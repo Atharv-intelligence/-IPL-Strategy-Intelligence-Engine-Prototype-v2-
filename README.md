@@ -14,7 +14,7 @@ In the bundled IPL records, **RA Jadeja** conceded 74 runs off Kohli’s bat in 
 
 If the goal is to slow scoring, I’d review Jadeja’s spells first. Kohli scored **39.37 fewer runs per 100 balls** against him in this sample. Both matchups get the same broad “Balanced” label, which is why the explorer puts the figures side by side. With only two dismissals against Jadeja and one against Mishra, there’s little evidence to separate them on wicket-taking alone.
 
-[Check the calculation](tests/test_explorer.py) · [Inspect the comparison logic](recommendation_engine/recommendations.py) · [Review the delivery rules](analytics/feature_engineering.py)
+[Reproduce in SQLite](docs/sql.md) · [Check the tests](tests/test_explorer.py) · [Inspect the comparison logic](recommendation_engine/recommendations.py) · [Review the delivery rules](analytics/feature_engineering.py)
 
 ## Who would you use against Watson?
 
@@ -61,6 +61,10 @@ both teams agree in either batting order. Match IDs start with 2017 in this
 file, so the log sorts by date. Venue labels follow the source as supplied.
 
 Run `python -m unittest discover -s tests -v` to check the calculations and exercise the app controls.
+
+## Cross-check the numbers in SQL
+
+Run `python -m analytics.sqlite_check --inning 2 --min-balls 38` from the repository root. It uses Python’s standard library and an in-memory SQLite database. The [query](analytics/matchups.sql) calculates Kohli’s chase reference across all bowlers before applying the cutoff. The [walkthrough](docs/sql.md) explains the window function and how to check every matchup against the Python results.
 
 ## Rebuild the browser demo
 
