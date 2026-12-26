@@ -4,7 +4,9 @@ import streamlit as st
 
 from analytics.matchup_analysis import create_matchup_stats
 from analytics.preprocessing import DATA_PATH, MATCH_PATH, load_data, with_match_context
-from recommendation_engine.recommendations import batter_sample, rank_bowlers
+from recommendation_engine.recommendations import (
+    batter_sample, bowling_options, rank_bowlers, scoring_sensitivity,
+)
 
 
 @st.cache_data(show_spinner=False)
@@ -35,6 +37,10 @@ def show_match_log(sample, bowlers):
     log = create_matchup_stats(selected, by_match=True).sort_values(
         ["date", "match_id", "bowler"], ascending=[False, True, True]
     )
+    if len(bowlers) == 2:
+        result = scoring_sensitivity(log, *bowlers)
+        if result:
+            st.caption(result)
     log["inning"] = log["inning"].map({1: "Batting first", 2: "Chasing"})
     columns = {
         "date": "Date", "bowler": "Bowler", "runs_scored": "Runs",
@@ -49,7 +55,20 @@ def show_match_log(sample, bowlers):
 def show_record(row):
     st.metric("Batting strike rate", f"{row.strike_rate:.2f}")
     st.write(f"**{row.runs_scored} runs** off **{row.balls_faced} balls**")
-    st.caption(f"Dismissals: {row.dismissals} · Matches: {row.matches}")
+    st.caption(f"Dismissals: {row.dismissals} · Per 100 balls: {row.dismissals_per_100:.2f} · Matches: {row.matches}")
+
+
+def show_shortlist(pairs):
+    slowest = pairs["strike_rate"].min()
+    highest = pairs["dismissals_per_100"].max()
+    containment = pairs.loc[pairs["strike_rate"].eq(slowest), "bowler"]
+    wickets = pairs.loc[pairs["dismissals_per_100"].eq(highest), "bowler"]
+    st.write(f"**Lowest scoring rate** · {', '.join(containment)} ({slowest:.2f} runs per 100 balls)")
+    if highest:
+        st.write(f"**Most dismissals per 100 balls** · {', '.join(wickets)} ({highest:.2f})")
+    else:
+        st.write("None of these bowlers dismissed the batter in this sample.")
+    st.caption("Check the counts below. One wicket can shift the rate sharply in a short spell.")
 
 
 def render():
@@ -73,10 +92,22 @@ def render():
     phase = controls[1].selectbox("Innings phase", ["All", "Powerplay", "Middle", "Death"], index=2)
     minimum = controls[2].slider("Minimum balls per bowler", 1, 100, 24)
     sample = filter_matches(data, batter_sample(data, batter, phase))
+    available = st.multiselect(
+        "Available bowlers", sorted(data["bowler"].dropna().unique()),
+        placeholder="All bowlers · choose names to build a shortlist",
+        help="You supply the options. The records cannot tell us who is available today.",
+    )
     if sample.empty:
         st.info("No deliveries match this selection. Clear a filter or change the phase.")
         return
-    pairs, baseline = rank_bowlers(sample, minimum)
+    records, baseline = rank_bowlers(sample, 1)
+    pairs, excluded = bowling_options(records, available, minimum)
+    if excluded:
+        details = ", ".join(f"{name} ({balls})" for name, balls in excluded.items())
+        st.caption(f"Below the {minimum}-ball minimum · balls faced · {details}")
+    if pairs.empty and available:
+        st.info("No selected bowler qualifies. Change your list, lower the minimum or widen the filters.")
+        return
     if pairs.empty:
         most = sample["wide_runs"].eq(0).groupby(sample["bowler"]).sum().max()
         if most == 0:
@@ -91,8 +122,10 @@ def render():
     st.caption(
         f"Matches: {sample['match_id'].nunique()} · "
         f"Strike rate against all bowlers in this selection: {baseline:.2f}. "
-        "Bowlers are listed by balls faced."
+        + ("Shortlist sorted by lowest strike rate." if available else "Bowlers are listed by balls faced.")
     )
+    if available and len(pairs) > 1:
+        show_shortlist(pairs)
     bowlers = pairs["bowler"].tolist()
     columns = st.columns(2)
     with columns[0]:
@@ -107,7 +140,7 @@ def render():
             b = pairs.loc[pairs["bowler"].eq(second)].iloc[0]
             show_record(b)
         else:
-            st.info("Only one bowler qualifies. Lower the cutoff to compare two.")
+            st.info("Only one bowler qualifies. Add another option or widen the filters.")
 
     if len(bowlers) > 1:
         slower, faster = sorted([a, b], key=lambda row: row.strike_rate)
@@ -135,12 +168,14 @@ def render():
         st.plotly_chart(fig)
         st.caption("The dotted line shows the batter’s rate against all bowlers under these filters.")
 
+    if any(row.balls_faced < 24 or row.matches < 5 for row in pairs.itertuples() if row.bowler in selected):
+        st.warning("Small sample. At least one record covers fewer than 24 balls or five matches.")
     show_match_log(sample, selected)
-    st.subheader("All qualifying bowlers")
+    st.subheader("Your qualifying bowlers" if available else "All qualifying bowlers")
     table = pairs.drop(columns="batsman").rename(columns={
         "bowler": "Bowler", "matches": "Matches", "runs_scored": "Runs",
         "balls_faced": "Balls", "dismissals": "Dismissals",
-        "strike_rate": "Strike rate", "matchup_type": "Batter signal",
+        "strike_rate": "Strike rate", "dismissals_per_100": "Dismissals / 100", "matchup_type": "Batter signal",
     })
     st.dataframe(table.round(2), hide_index=True)
     st.caption(

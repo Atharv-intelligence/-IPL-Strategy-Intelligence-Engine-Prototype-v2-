@@ -5,7 +5,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
-from recommendation_engine.recommendations import compare_bowlers
+from recommendation_engine.recommendations import bowling_options, compare_bowlers, scoring_sensitivity
 
 
 class TestComparisons(TestCase):
@@ -53,6 +53,36 @@ class TestComparisons(TestCase):
         self.assertTrue(missing.empty)
         self.assertIsNone(rate)
 
+    def test_shortlist_separates_runs_from_dismissals_and_reports_exclusions(self):
+        pairs, reference = compare_bowlers(self.data, "SR Watson", "Middle", 1)
+        names = ["RA Jadeja", "PP Chawla", "No record", "A Mishra"]
+        options, excluded = bowling_options(pairs, names, 36)
+        self.assertEqual(options.bowler.tolist(), ["A Mishra", "RA Jadeja", "PP Chawla"])
+        self.assertEqual(options.runs_scored.tolist(), [51, 57, 61])
+        self.assertEqual(options.balls_faced.tolist(), [46, 44, 36])
+        self.assertEqual(options.matches.tolist(), [8, 6, 7])
+        self.assertEqual(options.dismissals.tolist(), [1, 3, 3])
+        self.assertEqual(options.dismissals_per_100.round(2).tolist(), [2.17, 6.82, 8.33])
+        self.assertEqual(excluded, {"No record": 0})
+        self.assertAlmostEqual(reference, 146.9)
+        empty, excluded = bowling_options(pairs, names, 47)
+        self.assertTrue(empty.empty)
+        self.assertEqual(excluded["RA Jadeja"], 44)
+        self.assertNotIn("dismissals_per_100", pairs)
+        tied, _ = bowling_options(pairs, ["AR Patel", "Harbhajan Singh"], 24)
+        self.assertEqual(tied.strike_rate.tolist(), [100, 100])
+        self.assertEqual(tied.bowler.tolist(), ["Harbhajan Singh", "AR Patel"])
+
+    def test_omission_removes_shared_match_from_both_records(self):
+        log = pd.DataFrame({
+            "match_id": [1, 1, 2, 3], "bowler": ["A", "B", "A", "B"],
+            "runs_scored": [5, 1, 2, 2], "balls_faced": [3, 3, 3, 3],
+        })
+        self.assertIn("match 1 leaves the scoring rates level", scoring_sensitivity(log, "A", "B"))
+        self.assertIn("depends on it", scoring_sensitivity(log.iloc[:3], "A", "B"))
+        log.loc[0, "runs_scored"] = 1
+        self.assertIsNone(scoring_sensitivity(log, "A", "B"))
+
     def test_phase_boundaries_and_player_isolation(self):
         data = pd.DataFrame({
             "batsman": ["A"] * 4 + ["Other"], "bowler": ["B"] * 5,
@@ -71,6 +101,30 @@ class TestComparisons(TestCase):
 
 
 class TestExplorerApp(TestCase):
+    def test_available_bowlers_and_single_match_reversal(self):
+        home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
+        app = AppTest.from_file(str(home), default_timeout=30).run()
+        app.selectbox[0].select("SR Watson").run()
+        app.multiselect[2].set_value(["RA Jadeja", "A Mishra"]).run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric], ["110.87", "129.55"])
+        self.assertIn("146.90", app.caption[1].value)
+        self.assertTrue(any("RA Jadeja (6.82)" in m.value for m in app.markdown))
+        self.assertTrue(any("match 410 reverses" in c.value for c in app.caption))
+        log = app.dataframe[0].value
+        jadeja = log.loc[(log.Bowler == "RA Jadeja") & (log["Match ID"] != 410)]
+        self.assertEqual(jadeja[["Runs", "Balls"]].sum().tolist(), [40, 37])
+        app.slider[0].set_value(45).run()
+        self.assertEqual(len(app.metric), 1)
+        self.assertTrue(any("RA Jadeja (44)" in c.value for c in app.caption))
+        app.slider[0].set_value(47).run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.metric)
+        self.assertIn("No selected bowler", app.info[0].value)
+        app.multiselect[2].set_value([]).run()
+        app.slider[0].set_value(24).run()
+        self.assertEqual(len(app.metric), 2)
+
     def test_chase_log_matches_totals_and_filters_work_together(self):
         home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
         app = AppTest.from_file(str(home), default_timeout=30).run()

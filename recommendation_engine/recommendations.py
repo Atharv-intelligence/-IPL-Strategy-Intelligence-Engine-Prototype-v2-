@@ -34,6 +34,55 @@ def rank_bowlers(sample, min_balls):
     return ranked, baseline
 
 
+def bowling_options(pairs, available, minimum):
+    """Filter positive-ball records without changing the all-bowler reference.
+
+    An empty selection keeps the explorer's largest-samples-first order.
+    Otherwise retain even the names with no record in the exclusion list.
+    """
+    if minimum < 1:
+        raise ValueError("minimum must be positive")
+    counts = pairs.set_index("bowler")["balls_faced"].to_dict()
+    excluded = {
+        name: counts.get(name, 0) for name in available if counts.get(name, 0) < minimum
+    }
+    options = pairs.loc[pairs["balls_faced"].ge(minimum)].copy()
+    if available:
+        options = options.loc[options["bowler"].isin(available)].sort_values(
+            ["strike_rate", "balls_faced", "bowler"], ascending=[True, False, True]
+        )
+    options["dismissals_per_100"] = 100 * options["dismissals"] / options["balls_faced"]
+    return options, excluded
+
+
+def scoring_sensitivity(log, first, second):
+    """Check the scoring order after removing each shared or separate match once."""
+    selected = log.loc[log["bowler"].isin([first, second])]
+    games = selected.pivot(
+        index="match_id", columns="bowler", values=["runs_scored", "balls_faced"]
+    ).fillna(0)
+    totals = games.sum()
+    remaining = totals - games
+
+    def order(values):
+        runs, balls = values["runs_scored"], values["balls_faced"]
+        return runs[first] * balls[second] - runs[second] * balls[first]
+
+    if remaining["balls_faced"].eq(0).any().any():
+        return "One match supplies all the balls for at least one bowler. The comparison depends on it."
+    if not order(totals):
+        return None
+    differences = order(remaining)
+    changed = differences.loc[differences * order(totals) <= 0]
+    if changed.empty:
+        return f"The scoring order holds when each of the {len(games)} matches is left out in turn."
+    verb = "reverses the scoring order" if changed.iloc[0] else "leaves the scoring rates level"
+    return (
+        f"Leaving out match {changed.index[0]} {verb}. "
+        f"The result changes in {len(changed)} of {len(games)} checks."
+    )
+
+
 def get_dangerous_matchups(matchups):
     """Return matchups where the batter has a low strike rate and at least one dismissal."""
     return matchups[

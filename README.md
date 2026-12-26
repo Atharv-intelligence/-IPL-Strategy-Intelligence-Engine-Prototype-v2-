@@ -4,7 +4,7 @@
 
 **[Download the offline IPL Matchup Lab](https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/raw/refs/heads/main/docs/ipl-matchups.zip)** · Unzip it and open `ipl-matchups.html` in a browser with JavaScript enabled. The file includes all 461 batters and runs offline.
 
-Start with Kohli, then choose **Try Watson in the middle overs**. Against Shane Watson, Mishra conceded fewer runs per 100 balls (110.87 versus 129.55), while Jadeja took three wickets to Mishra’s one. Open the match log to see how much each spell contributes.
+Start with Kohli, then choose **Try Watson in the middle overs**. The bowler who slowed Watson down most changes when you leave out just one match.
 
 ![In overs 7–15 Kohli scored at 101.37 against Jadeja and 140.74 against Mishra. His overall rate for these overs was 125.93.](docs/kohli-middle-overs.svg)
 
@@ -15,6 +15,19 @@ In the bundled IPL records, **RA Jadeja** conceded 74 runs off Kohli’s bat in 
 If the goal is to slow scoring, I’d review Jadeja’s spells first. Kohli scored **39.37 fewer runs per 100 balls** against him in this sample. Both matchups get the same broad “Balanced” label, which is why the explorer puts the figures side by side. With only two dismissals against Jadeja and one against Mishra, there’s little evidence to separate them on wicket-taking alone.
 
 [Check the calculation](tests/test_explorer.py) · [Inspect the comparison logic](recommendation_engine/recommendations.py) · [Review the delivery rules](analytics/feature_engineering.py)
+
+## Who would you use against Watson?
+
+Select **SR Watson**, **Middle**, both innings and a **24-ball minimum**. Under **Available bowlers**, choose **A Mishra** and **RA Jadeja**. You decide who is available. The app has no current squad or fitness data.
+
+| Bowler | Runs | Balls | Matches | Batting strike rate | Dismissals | Dismissals per 100 balls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A Mishra | 51 | 46 | 8 | 110.87 | 1 | 2.17 |
+| RA Jadeja | 57 | 44 | 6 | 129.55 | 3 | 6.82 |
+
+**For containment, review Mishra’s spells first. For wickets, review Jadeja’s.** The evidence is thin. In the match log, Watson took 17 off seven against Jadeja in match 410. Without that match, Jadeja’s figure becomes 40 off 37 (108.11), below Mishra’s 110.87. The explorer repeats this check for every match in the displayed pair, removing it from both records together. It keeps the pair fixed even if the remaining sample falls below the cutoff.
+
+Add **PP Chawla** to see why the denominator matters. He also took three wickets, in just 36 balls, but Watson scored 61 runs against him. The shortlist shows the lowest scoring rate and the most dismissals per 100 balls faced, including ties. It lists bowlers below the cutoff separately. The reference still covers all bowlers Watson faced under the match filters.
 
 ## Run the Streamlit app
 
@@ -52,6 +65,8 @@ Run `python -m unittest discover -s tests -v` to check the calculations and exer
 ## Rebuild the browser demo
 
 Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and packages the page in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
+
+For an optional browser test with Node.js and Chrome installed, run `npm install --no-save --package-lock=false playwright` and `node tests/browser_demo.cjs`. It checks the offline controls at 390 and 1280 pixels wide.
 
 ## What the figures mean
 

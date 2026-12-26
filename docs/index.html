@@ -55,7 +55,16 @@ details { margin-top: 15px }
 summary { color: var(--teal); cursor: pointer; font-weight: 650; font-size: .92rem; padding: 5px 0 }
 details[open] summary { margin-bottom: 10px }
 #refine .grid { grid-template-columns: 1fr 3fr }
-#refine summary span { color: var(--muted); font-weight: 400 }
+summary span { color: var(--muted); font-weight: 400 }
+#picker, #choices { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-top: 10px }
+#picker label { flex: 1 1 170px; max-width: 330px }
+#add, #choices button { border: 1px solid var(--teal); padding: 7px 13px; border-radius: 7px }
+#add { background: var(--teal); color: white }
+#choices button { background: #eff9f4; color: var(--teal); border-radius: 24px }
+#excluded { color: #794707; margin-top: 6px; font-size: .9rem }
+#leaders { border-left: 3px solid var(--teal); padding-left: 12px; margin-bottom: 15px }
+#leaders p { font-size: .95rem }
+#sensitivity { font-size: .92rem; margin-top: 12px }
 .actions { flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line) }
 .link { color: var(--teal); background: none; border: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; min-height: 32px }
 .muted, footer { color: var(--muted); font-size: .9rem }
@@ -153,10 +162,23 @@ a { color: var(--teal) }
         <label>Venue<select id="venue"></select></label>
       </div>
     </details>
+    <details id="availability">
+      <summary>Available bowlers <span id="scopeNames"></span></summary>
+      <p class="muted">Choose your own bowling options. Leave the list empty to include everyone.</p>
+      <div id="picker">
+        <label>Bowler<select id="candidate"></select></label>
+        <button id="add">Add bowler</button>
+        <button class="link" id="usePair">Use current pair</button>
+        <button class="link" id="clear">Clear list</button>
+      </div>
+      <div id="choices"></div>
+    </details>
+    <p id="excluded" hidden></p>
   </section>
   <section class="panel" aria-label="Bowler comparison">
     <div aria-live="polite">
       <p id="context"></p>
+      <div id="leaders" hidden></div>
       <p id="insight"></p>
       <p id="tradeoff"></p>
     </div>
@@ -166,6 +188,7 @@ a { color: var(--teal) }
     </div>
     <p id="reference"></p>
     <p id="warning" hidden></p>
+    <p id="sensitivity" hidden></p>
     <details id="evidence">
       <summary>Check the match log</summary>
       <div class="scroll"><table id="log" aria-label="Selected bowlers by match"></table></div>
@@ -176,12 +199,14 @@ a { color: var(--teal) }
     </div>
   </section>
   <section class="panel" id="qualifiers">
-    <div class="line"><h2 id="count">Qualifying bowlers</h2><span class="muted">Sorted by balls faced · • selected</span></div>
+    <div class="line"><h2 id="count">Qualifying bowlers</h2><span class="muted" id="ordering"></span></div>
     <div class="scroll"><table id="list" aria-label="All qualifying bowlers"></table></div>
   </section>
   <details id="method">
     <summary>How to interpret the numbers</summary>
     <p>Batting strike rate is runs off the bat per 100 balls faced. A lower rate indicates slower scoring in these encounters. The marker pools runs and balls across all bowlers in the selected context, including those below the minimum.</p>
+    <p>Your shortlist starts with the lowest batting strike rate. Tied rates are ordered by more balls faced, then by name. Dismissals per 100 balls faced describe what happened in this sample. They cannot tell us the chance of a wicket next ball.</p>
+    <p>We remove each match in turn from both displayed records and recheck which scoring rate is lower. We keep the original pair even if removing a match takes a bowler below the minimum. A tie counts as a change. The check cannot account for other differences between matches.</p>
     <p>Each matchup counts distinct matches. A bowler can feature in several phases of one game. Dismissals count wickets credited to the bowler against this batter. Run-outs are excluded. Wides can produce a stumping but do not count as balls faced. No-balls count for batting strike rate. A dash means no balls faced.</p>
     <p>Overs use fixed windows even in shortened games. Chasing means the second innings. Super Overs are excluded. Venue labels follow the original records. The 24-ball and five-match reminders are descriptive. A small number of wickets or matches can make a comparison unstable. Field settings, required rates and player availability are unknown.</p>
   </details>
@@ -197,6 +222,7 @@ a { color: var(--teal) }
 const get = id => document.getElementById(id);
 const data = JSON.parse(get("records").textContent);
 const fixtures = Object.values(data.matches);
+const available = new Set();
 
 function options(id, values, selected, placeholder) {
   const select = get(id);
@@ -236,7 +262,10 @@ function collect() {
     }
   }
   const ranking = [...groups.values()].filter(row => row.balls > 0);
-  for (const row of ranking) row.rate = 100 * row.runs / row.balls;
+  for (const row of ranking) {
+    row.rate = 100 * row.runs / row.balls;
+    row.outRate = 100 * row.outs / row.balls;
+  }
   ranking.sort((a, b) => b.balls - a.balls || (a.name < b.name ? -1 : 1));
   return {ranking, runs, balls, matches: matches.size, reference: balls ? 100 * runs / balls : null};
 }
@@ -291,16 +320,87 @@ function drawTables(eligible, picks) {
   );
   games.sort((a, b) => b[0].localeCompare(a[0]));
   table("log", ["Date", "Bowler", "Runs", "Balls", "Dismissals", "Innings", "Venue", "Match"], games);
-  get("count").textContent = "Qualifying bowlers (" + eligible.length + ")";
-  table("list", ["Bowler", "Balls", "Matches", "Runs", "Strike rate", "Dismissals"],
-    eligible.map(row => [row.name, row.balls, row.games.size, row.runs, row.rate.toFixed(2), row.outs]),
+  get("count").textContent = (available.size ? "Your shortlist" : "Qualifying bowlers") + " (" + eligible.length + ")";
+  get("ordering").textContent = (available.size ? "Lowest strike rate first" : "Most balls first") + " · • selected";
+  table("list", ["Bowler", "Balls", "Matches", "Runs", "Strike rate", "Dismissals", "Dismissals / 100"],
+    eligible.map(row => [row.name, row.balls, row.games.size, row.runs, row.rate.toFixed(2), row.outs, row.outRate.toFixed(2)]),
     picks.map(row => row.name));
+}
+
+function updateChoices(names) {
+  available.clear();
+  for (const name of names) available.add(name);
+  options("candidate", data.bowlers.filter(name => !available.has(name)), null, "Select a name");
+  get("add").disabled = true;
+  get("scopeNames").textContent = available.size ? " · " + [...available].join(", ") : " · All";
+  get("clear").hidden = !available.size;
+  get("choices").replaceChildren();
+  for (const name of available) {
+    const remove = element("button", name + " ×");
+    remove.setAttribute("aria-label", "Remove " + name);
+    remove.addEventListener("click", () => {
+      updateChoices([...available].filter(other => other !== name));
+      get("candidate").focus();
+    });
+    get("choices").append(remove);
+  }
+  refresh();
+}
+
+function shortlist(ranking, minimum) {
+  const pool = ranking.filter(row => !available.size || available.has(row.name));
+  const eligible = pool.filter(row => row.balls >= minimum);
+  // Stable sort keeps the larger sample first for equal rates.
+  if (available.size) eligible.sort((a, b) => a.rate - b.rate);
+  const excluded = [];
+  for (const name of available) {
+    const balls = pool.find(row => row.name === name)?.balls || 0;
+    if (balls < minimum) excluded.push(name + " (" + balls + ")");
+  }
+  get("excluded").hidden = !excluded.length;
+  get("excluded").textContent = "Below the " + minimum + "-ball minimum · balls faced · " + excluded.join(", ");
+  const panel = get("leaders");
+  panel.hidden = !available.size || eligible.length < 2;
+  if (!panel.hidden) {
+    const low = eligible[0].rate;
+    const high = Math.max(...eligible.map(row => row.outRate));
+    const names = key => eligible.filter(key).map(row => row.name).join(", ");
+    panel.replaceChildren(
+      element("strong", "Your shortlist · " + eligible.length + " of " + available.size + " qualify"),
+      element("p", "Lowest scoring rate · " + names(row => row.rate === low) + " (" + low.toFixed(2) + " runs per 100 balls)"),
+      element("p", high ? "Most dismissals per 100 balls · " + names(row => row.outRate === high)
+        + " (" + high.toFixed(2) + ")" : "None of these bowlers dismissed the batter in this sample."),
+      element("p", "Check the counts below. One wicket can shift the rate sharply in a short spell.", "muted")
+    );
+  }
+  return eligible;
+}
+
+function sensitivity(a, b) {
+  if (!b) return "";
+  const matches = [...new Set([...a.games.keys(), ...b.games.keys()])].sort((x, y) => x - y);
+  const original = a.runs * b.balls - b.runs * a.balls;
+  const changes = [];
+  for (const id of matches) {
+    const x = a.games.get(id) || {runs: 0, balls: 0};
+    const y = b.games.get(id) || {runs: 0, balls: 0};
+    if (a.balls === x.balls || b.balls === y.balls) {
+      return "One match supplies all the balls for at least one bowler. The comparison depends on it.";
+    }
+    const delta = (a.runs - x.runs) * (b.balls - y.balls) - (b.runs - y.runs) * (a.balls - x.balls);
+    if (original * delta <= 0) changes.push({id, delta});
+  }
+  if (!original) return "";
+  if (!changes.length) return "The scoring order holds when each of the " + matches.length + " matches is left out in turn.";
+  const verb = changes[0].delta ? " reverses the scoring order." : " leaves the scoring rates level.";
+  return "Leaving out match " + changes[0].id + verb + " The result changes in " + changes.length
+    + " of " + matches.length + " checks.";
 }
 
 function describe(a, b) {
   if (!b) {
     get("insight").textContent = "Only " + a.name + " qualifies.";
-    get("tradeoff").textContent = "Lower the minimum or widen the filters to compare two bowlers.";
+    get("tradeoff").textContent = "Add another option or widen the filters to compare two bowlers.";
     return;
   }
   const [slow, fast] = a.rate <= b.rate ? [a, b] : [b, a];
@@ -327,7 +427,7 @@ function refresh(event) {
   get("cutoff").value = minimum;
   get("scope").textContent = " · " + (get("season").value || "All seasons")
     + " / " + (get("venue").value || "All venues");
-  const eligible = sample.ranking.filter(row => row.balls >= minimum);
+  const eligible = shortlist(sample.ranking, minimum);
   const names = eligible.map(row => row.name);
   const preserve = ["first", "second", "minimum"].includes(event?.target?.id);
   const first = preserve && names.includes(get("first").value) ? get("first").value : names[0];
@@ -340,6 +440,8 @@ function refresh(event) {
   get("qualifiers").hidden = !first;
   get("evidence").hidden = !first;
   get("warning").hidden = true;
+  get("sensitivity").hidden = true;
+  get("usePair").hidden = !second;
   get("context").textContent = get("batter").value + " · " + (get("phase").value || "All")
     + " overs · " + (get("innings").value ? get("innings").selectedOptions[0].text : "Both innings")
     + " · " + sample.matches + (sample.matches === 1 ? " match" : " matches");
@@ -350,6 +452,11 @@ function refresh(event) {
       + sample.balls.toLocaleString("en-GB") + " balls" + (first ? " · Vertical line on each bar" : "");
   }
   if (!first) {
+    if (available.size) {
+      get("insight").textContent = "No selected bowler qualifies.";
+      get("tradeoff").textContent = "Change your list, lower the minimum or widen the filters.";
+      return;
+    }
     get("insight").textContent = sample.balls ? "No bowler reaches the minimum." : "No balls faced in this selection.";
     get("tradeoff").textContent = sample.balls
       ? "Set the minimum to " + sample.ranking[0].balls + " or lower to see results."
@@ -361,6 +468,9 @@ function refresh(event) {
   showRecord("one", picks[0], sample.reference, scale);
   if (second) showRecord("two", picks[1], sample.reference, scale);
   describe(...picks);
+  const check = sensitivity(...picks);
+  get("sensitivity").hidden = !check;
+  get("sensitivity").textContent = check;
   if (picks.some(row => row.balls < 24 || row.games.size < 5)) {
     get("warning").hidden = false;
     get("warning").textContent = "Small sample. At least one record covers fewer than 24 balls or five matches. A single spell can change the comparison.";
@@ -377,13 +487,18 @@ function example(batter) {
   get("minimum").value = 24;
   get("refine").open = false;
   get("evidence").open = false;
-  refresh();
+  get("availability").open = false;
+  updateChoices(batter === "SR Watson" ? ["A Mishra", "RA Jadeja"] : []);
 }
 
 options("batter", Object.keys(data.batters).sort());
 options("season", [...new Set(fixtures.map(row => row[1]))].sort().reverse(), null, "All seasons");
 options("venue", [...new Set(fixtures.map(row => row[2]))].sort(), null, "All venues");
-for (const select of document.querySelectorAll("select")) select.addEventListener("change", refresh);
+for (const select of document.querySelectorAll("select:not(#candidate)")) select.addEventListener("change", refresh);
+get("candidate").addEventListener("change", () => { get("add").disabled = !get("candidate").value; });
+get("add").addEventListener("click", () => updateChoices([...available, get("candidate").value]));
+get("clear").addEventListener("click", () => updateChoices([]));
+get("usePair").addEventListener("click", () => updateChoices([get("first").value, get("second").value]));
 get("minimum").addEventListener("input", refresh);
 get("reset").addEventListener("click", () => example("V Kohli"));
 get("example").addEventListener("click", () => example(get("batter").value === "SR Watson" ? "V Kohli" : "SR Watson"));
