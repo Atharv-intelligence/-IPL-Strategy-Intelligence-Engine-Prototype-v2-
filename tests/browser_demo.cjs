@@ -9,7 +9,8 @@ async function check(browser, width) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(5000);
-  await page.goto(pathToFileURL(resolve(__dirname, "../docs/index.html")).href);
+  const demo = pathToFileURL(resolve(__dirname, "../docs/index.html")).href;
+  await page.goto(demo);
   const text = id => page.locator("#" + id).innerText();
   const select = (id, value) => page.selectOption("#" + id, value);
   const cutoff = value => page.locator("#minimum").fill(String(value));
@@ -19,6 +20,13 @@ async function check(browser, width) {
 
   assert.match(await text("insight"), /39.37/);
   assert.match(await text("sensitivity"), /order holds/);
+  await page.click("#omission summary");
+  assert.equal(await page.locator("#omit option").count(), 21);
+  await select("omit", "55");
+  assert.match(await text("recalculated"), /30\.57 runs per 100 balls lower against RA Jadeja/);
+  await select("omit", "388");
+  assert.match(await text("recalculated"), /48\.63 runs per 100 balls lower against RA Jadeja/);
+  assert.match(await text("insight"), /39.37/);
   await noOverflow();
   await page.click("#availability summary");
   await page.click("#usePair");
@@ -46,6 +54,7 @@ async function check(browser, width) {
 
   await cutoff(45);
   assert.match(await text("excluded"), /RA Jadeja \(44\)/);
+  assert.equal(await page.locator("#omission").isVisible(), false);
   assert.equal(await page.locator("#two").isVisible(), false);
   assert.equal(await page.locator("#sensitivity").isVisible(), false);
   await cutoff(47);
@@ -70,6 +79,24 @@ async function check(browser, width) {
   assert.match(await text("leaders"), /Harbhajan Singh \(100\.00\)/);
   assert.match(await text("leaders"), /AR Patel \(100\.00\) Small sample/);
   assert.match(await text("leaders"), /AR Patel \(16\.67\) Small sample/);
+  await page.goto(demo + "?example=watson#omission");
+  assert.equal(await page.locator("#omit").isVisible(), true);
+  assert.equal(await page.locator("#omit").inputValue(), "410");
+  assert.match(await text("recalculated"), /RA Jadeja · 40 off 37 · Strike rate 108\.11/);
+  assert.match(await text("recalculated"), /2\.76 runs per 100 balls lower against RA Jadeja/);
+  await select("omit", "261");
+  assert.match(await text("recalculated"), /34\.58 runs per 100 balls lower against A Mishra/);
+  await noOverflow();
+
+  await page.click("#reset");
+  await select("innings", "2");
+  await page.click("#refine summary");
+  await select("season", "2016");
+  await select("venue", "M Chinnaswamy Stadium");
+  await cutoff(8);
+  await page.click("#omission summary");
+  assert.equal(await page.locator("#omit").inputValue(), "611");
+  assert.equal((await text("recalculated")).match(/No balls left to compare/g).length, 2);
   assert.deepEqual(errors, []);
   await page.close();
   console.log("Passed offline at " + width + "px");

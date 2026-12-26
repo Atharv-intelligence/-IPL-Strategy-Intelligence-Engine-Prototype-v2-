@@ -2,9 +2,9 @@
 
 **Who would you bowl to Virat Kohli in the middle overs?** Compare how quickly a batter scored against different bowlers, how often each bowler dismissed them, and how much history sits behind each number.
 
-**[Download the offline IPL Matchup Lab](https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/raw/refs/heads/main/docs/ipl-matchups.zip)** · Unzip it and open `ipl-matchups.html` in a browser with JavaScript enabled. The file includes all 461 batters and runs offline.
+**[Open IPL Matchup Lab](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/)** · [Read the one-minute case study](docs/case-study.md) · [Download the offline demo](https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/raw/refs/heads/main/docs/ipl-matchups.zip)
 
-Start with Kohli, then choose **Try Watson in the middle overs**. The bowler who slowed Watson down most changes when you leave out just one match.
+Start with Kohli, then [try Watson without match 410](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?example=watson#omission). The result for Watson reverses when you leave out that one match. The browser demo includes all 461 batters and needs no login. To use it offline, unzip the download and open `ipl-matchups.html` with JavaScript enabled.
 
 ![In overs 7–15 Kohli scored at 101.37 against Jadeja and 140.74 against Mishra. His overall rate for these overs was 125.93.](docs/kohli-middle-overs.svg)
 
@@ -26,6 +26,8 @@ Select **SR Watson**, **Middle**, both innings and a **24-ball minimum**. Under 
 | RA Jadeja | 57 | 44 | 6 | 129.55 | 3 | 6.82 |
 
 **For containment, review Mishra’s spells first. For wickets, review Jadeja’s.** The evidence is thin. In the match log, Watson took 17 off seven against Jadeja in match 410. Without that match, Jadeja’s figure becomes 40 off 37 (108.11), below Mishra’s 110.87. The explorer repeats this check for every match in the displayed pair, removing it from both records together. It keeps the pair fixed even if the remaining sample falls below the cutoff.
+
+In the browser, open **What changes without one match?** and select any fixture to see both recalculated rates. The main cards and log keep the original totals.
 
 Add **PP Chawla** to see why the denominator matters. He also took three wickets, in just 36 balls, but Watson scored 61 runs against him. The shortlist shows the lowest scoring rate and the most dismissals per 100 balls faced, including ties. It lists bowlers below the cutoff separately. The reference still covers all bowlers Watson faced under the match filters.
 

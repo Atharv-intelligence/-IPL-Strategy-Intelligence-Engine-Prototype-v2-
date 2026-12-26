@@ -68,6 +68,9 @@ summary span { color: var(--muted); font-weight: 400 }
 #leaders .small { color: #704402; background: #fff3d9; padding: 2px 6px; border-radius: 4px; white-space: nowrap }
 #leaders .muted { margin-top: 8px; font-size: .85rem }
 #sensitivity { font-size: .92rem; margin-top: 12px }
+#omission { background: #f4f7f6; border-radius: 8px; padding: 10px 14px }
+#omission label { max-width: 360px }
+#recalculated { margin: 10px 0 6px; font-size: .95rem }
 .actions { flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line) }
 .link { color: var(--teal); background: none; border: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; min-height: 32px }
 .muted, footer { color: var(--muted); font-size: .9rem }
@@ -195,6 +198,12 @@ a { color: var(--teal) }
     <p id="reference"></p>
     <p id="warning" hidden></p>
     <p id="sensitivity" hidden></p>
+    <details id="omission" hidden>
+      <summary>What changes without one match?</summary>
+      <label>Leave out a match<select id="omit"></select></label>
+      <div id="recalculated" aria-live="polite"></div>
+      <p class="muted">Only the figures here exclude this match. The original pair stays fixed even below the ball cutoff.</p>
+    </details>
     <details id="evidence">
       <summary>Check the match log</summary>
       <div class="scroll"><table id="log" aria-label="Selected bowlers by match"></table></div>
@@ -217,6 +226,7 @@ a { color: var(--teal) }
     <p>Overs use fixed windows even in shortened games. Chasing means the second innings. Super Overs are excluded. Venue labels follow the original records. The 24-ball and five-match reminders are descriptive. A small number of wickets or matches can make a comparison unstable. Field settings, required rates and player availability are unknown.</p>
   </details>
   <footer><span>Atharv Shinde · IPL Strategy Intelligence Engine V2</span>
+    <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/case-study.md" target="_blank" rel="noopener">Read the case study ↗</a>
     <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-" target="_blank" rel="noopener">Source and tests ↗</a>
   </footer>
 </main>
@@ -394,19 +404,46 @@ function shortlist(ranking, minimum) {
   return eligible;
 }
 
+function withoutMatch(row, id) {
+  const game = row.games.get(id);
+  const runs = row.runs - (game?.runs || 0);
+  const balls = row.balls - (game?.balls || 0);
+  return {name: row.name, runs, balls, rate: balls ? 100 * runs / balls : null};
+}
+
+function showOmission(check) {
+  const output = get("recalculated");
+  output.replaceChildren();
+  for (const row of [check.a, check.b]) {
+    const score = row.balls ? row.runs + " off " + row.balls + " · Strike rate " + row.rate.toFixed(2)
+      : "No balls left to compare";
+    output.append(element("p", row.name + " · " + score));
+  }
+  if (check.delta === null) return;
+  const slower = check.delta < 0 ? check.a : check.b;
+  const gap = Math.abs(check.a.rate - check.b.rate);
+  output.append(element("strong", gap < 0.005 ? "The rates are level to two decimals."
+    : "Scoring was " + gap.toFixed(2) + " runs per 100 balls lower against " + slower.name + "."));
+}
+
 function sensitivity(a, b) {
   if (!b) return "";
   const matches = [...new Set([...a.games.keys(), ...b.games.keys()])].sort((x, y) => x - y);
   const original = a.runs * b.balls - b.runs * a.balls;
-  const changes = [];
-  for (const id of matches) {
-    const x = a.games.get(id) || {runs: 0, balls: 0};
-    const y = b.games.get(id) || {runs: 0, balls: 0};
-    if (a.balls === x.balls || b.balls === y.balls) {
-      return "One match supplies all the balls for at least one bowler. The comparison depends on it.";
-    }
-    const delta = (a.runs - x.runs) * (b.balls - y.balls) - (b.runs - y.runs) * (a.balls - x.balls);
-    if (original * delta <= 0) changes.push({id, delta});
+  const checks = matches.map(id => {
+    const x = withoutMatch(a, id), y = withoutMatch(b, id);
+    const delta = x.balls && y.balls ? x.runs * y.balls - y.runs * x.balls : null;
+    return {id, a: x, b: y, delta};
+  });
+  const missing = checks.find(row => row.delta === null);
+  const changes = checks.filter(row => row.delta !== null && original * row.delta <= 0);
+  const select = get("omit");
+  select.replaceChildren(...checks.map(row => new Option("Match " + row.id + " · " + data.matches[row.id][0], row.id)));
+  select.value = (missing || changes[0] || checks[0]).id;
+  select.onchange = () => showOmission(checks[select.selectedIndex]);
+  showOmission(checks[select.selectedIndex]);
+  if (missing) {
+    return "One match supplies all the balls for at least one bowler. The comparison depends on it.";
   }
   if (!original) return "";
   if (!changes.length) return "The scoring order holds when each of the " + matches.length + " matches is left out in turn.";
@@ -459,6 +496,8 @@ function refresh(event) {
   get("evidence").hidden = !first;
   get("warning").hidden = true;
   get("sensitivity").hidden = true;
+  get("omission").hidden = !second;
+  get("omission").open = false;
   get("usePair").hidden = !second;
   get("context").textContent = get("batter").value + " · " + (get("phase").value || "All")
     + " overs · " + (get("innings").value ? get("innings").selectedOptions[0].text : "Both innings")
@@ -512,7 +551,7 @@ function example(batter) {
 options("batter", Object.keys(data.batters).sort());
 options("season", [...new Set(fixtures.map(row => row[1]))].sort().reverse(), null, "All seasons");
 options("venue", [...new Set(fixtures.map(row => row[2]))].sort(), null, "All venues");
-for (const select of document.querySelectorAll("select:not(#candidate)")) select.addEventListener("change", refresh);
+for (const select of document.querySelectorAll("select:not(#candidate):not(#omit)")) select.addEventListener("change", refresh);
 get("candidate").addEventListener("change", () => { get("add").disabled = !get("candidate").value; });
 get("add").addEventListener("click", () => updateChoices([...available, get("candidate").value]));
 get("clear").addEventListener("click", () => updateChoices([]));
@@ -520,7 +559,9 @@ get("usePair").addEventListener("click", () => updateChoices([get("first").value
 get("minimum").addEventListener("input", refresh);
 get("reset").addEventListener("click", () => example("V Kohli"));
 get("example").addEventListener("click", () => example(get("batter").value === "SR Watson" ? "V Kohli" : "SR Watson"));
-example("V Kohli");
+const watson = new URLSearchParams(location.search).get("example") === "watson";
+example(watson ? "SR Watson" : "V Kohli");
+if (watson) get("omission").open = true;
 </script>
 </body>
 </html>
