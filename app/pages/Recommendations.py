@@ -58,17 +58,29 @@ def show_record(row):
     st.caption(f"Dismissals: {row.dismissals} · Per 100 balls: {row.dismissals_per_100:.2f} · Matches: {row.matches}")
 
 
+def small_sample(row):
+    return row.balls_faced < 24 or row.matches < 5
+
+
+def show_leaders(pairs, label, field, rate):
+    st.write(f"**{label}**")
+    for row in pairs.loc[pairs[field].eq(rate)].itertuples():
+        warning = " · **Small sample**" if small_sample(row) else ""
+        st.write(
+            f"{row.bowler} ({rate:.2f}) · Runs {row.runs_scored} · Balls {row.balls_faced} "
+            f"· Matches {row.matches} · Dismissals {row.dismissals}{warning}"
+        )
+
+
 def show_shortlist(pairs):
     slowest = pairs["strike_rate"].min()
     highest = pairs["dismissals_per_100"].max()
-    containment = pairs.loc[pairs["strike_rate"].eq(slowest), "bowler"]
-    wickets = pairs.loc[pairs["dismissals_per_100"].eq(highest), "bowler"]
-    st.write(f"**Lowest scoring rate** · {', '.join(containment)} ({slowest:.2f} runs per 100 balls)")
+    show_leaders(pairs, "Fewest runs per 100 balls", "strike_rate", slowest)
     if highest:
-        st.write(f"**Most dismissals per 100 balls** · {', '.join(wickets)} ({highest:.2f})")
+        show_leaders(pairs, "Most dismissals per 100 balls", "dismissals_per_100", highest)
     else:
         st.write("None of these bowlers dismissed the batter in this sample.")
-    st.caption("Check the counts below. One wicket can shift the rate sharply in a short spell.")
+    st.caption("Small sample means fewer than 24 balls or five matches. One wicket can change the rate sharply.")
 
 
 def render():
@@ -168,7 +180,7 @@ def render():
         st.plotly_chart(fig)
         st.caption("The dotted line shows the batter’s rate against all bowlers under these filters.")
 
-    if any(row.balls_faced < 24 or row.matches < 5 for row in pairs.itertuples() if row.bowler in selected):
+    if any(small_sample(row) for row in pairs.itertuples() if row.bowler in selected):
         st.warning("Small sample. At least one record covers fewer than 24 balls or five matches.")
     show_match_log(sample, selected)
     st.subheader("Your qualifying bowlers" if available else "All qualifying bowlers")

@@ -20,6 +20,17 @@ async function check(browser, width) {
   assert.match(await text("insight"), /39.37/);
   assert.match(await text("sensitivity"), /order holds/);
   await noOverflow();
+  await page.click("#availability summary");
+  await page.click("#usePair");
+  await select("candidate", "PV Tambe");
+  await page.click("#add");
+  assert.equal(await page.locator("#first").inputValue(), "RA Jadeja");
+  assert.equal(await page.locator("#second").inputValue(), "A Mishra");
+  assert.match(await text("leaders"), /PV Tambe \(3\.70\) Small sample\s+Runs 38 · Balls 27 · Matches 4 · Dismissals 1/);
+  await noOverflow();
+  await cutoff(28);
+  assert.equal(await page.locator("#leaders .small").count(), 0);
+  assert.match(await text("excluded"), /PV Tambe \(27\)/);
   await page.click("#example");
   assert.match(await text("leaders"), /A Mishra \(110.87/);
   assert.match(await text("leaders"), /RA Jadeja \(6.82/);
@@ -49,6 +60,16 @@ async function check(browser, width) {
   assert.match(await text("reference"), /126.25/);
   await page.click("#clear");
   assert.equal(await page.locator("#first").inputValue(), "A Mishra");
+  await page.click("#example");
+  await page.click("#availability summary");
+  await page.click("#clear");
+  for (const name of ["AR Patel", "Harbhajan Singh"]) {
+    await select("candidate", name);
+    await page.click("#add");
+  }
+  assert.match(await text("leaders"), /Harbhajan Singh \(100\.00\)/);
+  assert.match(await text("leaders"), /AR Patel \(100\.00\) Small sample/);
+  assert.match(await text("leaders"), /AR Patel \(16\.67\) Small sample/);
   assert.deepEqual(errors, []);
   await page.close();
   console.log("Passed offline at " + width + "px");

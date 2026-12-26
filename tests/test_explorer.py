@@ -101,6 +101,20 @@ class TestComparisons(TestCase):
 
 
 class TestExplorerApp(TestCase):
+    def test_shortlist_flags_a_sparse_leader_outside_the_displayed_pair(self):
+        home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
+        app = AppTest.from_file(str(home), default_timeout=30).run()
+        app.multiselect[2].set_value(["A Mishra", "RA Jadeja", "PV Tambe"]).run()
+        self.assertFalse(app.exception)
+        self.assertEqual([box.value for box in app.selectbox[2:]], ["RA Jadeja", "A Mishra"])
+        leader = next(m.value for m in app.markdown if "PV Tambe (3.70)" in m.value)
+        self.assertIn("Balls 27 · Matches 4 · Dismissals 1", leader)
+        self.assertIn("Small sample", leader)
+        app.slider[0].set_value(28).run()
+        self.assertFalse(any("PV Tambe (3.70)" in m.value for m in app.markdown))
+        app.multiselect[2].set_value(["DJ Bravo", "R Ashwin"]).run()
+        self.assertTrue(any("None of these bowlers" in m.value for m in app.markdown))
+
     def test_available_bowlers_and_single_match_reversal(self):
         home = Path(__file__).resolve().parents[1] / "app" / "Home.py"
         app = AppTest.from_file(str(home), default_timeout=30).run()

@@ -84,6 +84,8 @@ The source contains 150,460 delivery records across 636 matches from 2008 to 201
 
 The reference strike rate is **100 × total batter runs ÷ total balls faced** in the chosen phase, calculated before filtering bowlers. The 24-ball default is an adjustable display filter. It does not establish statistical confidence.
 
+The shortlist flags every leader with fewer than 24 balls or five matches, even when the comparison cards show other bowlers. Try **V Kohli** in the middle overs with **RA Jadeja**, **A Mishra** and **PV Tambe**. Tambe leads on dismissals per 100 balls (3.70), but that rate comes from just one dismissal in 27 balls across four matches.
+
 The batter’s signal is **Dangerous** below a strike rate of 100 with at least one bowler dismissal, **Favorable** above 140 without a dismissal, and **Balanced** otherwise. The rules describe historical outcomes and cannot predict the next delivery.
 
 ## How deliveries are counted

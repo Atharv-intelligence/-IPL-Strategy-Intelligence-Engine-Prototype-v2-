@@ -64,6 +64,9 @@ summary span { color: var(--muted); font-weight: 400 }
 #excluded { color: #794707; margin-top: 6px; font-size: .9rem }
 #leaders { border-left: 3px solid var(--teal); padding-left: 12px; margin-bottom: 15px }
 #leaders p { font-size: .95rem }
+#leaders .leader { margin-top: 8px }
+#leaders .small { color: #704402; background: #fff3d9; padding: 2px 6px; border-radius: 4px; white-space: nowrap }
+#leaders .muted { margin-top: 8px; font-size: .85rem }
 #sensitivity { font-size: .92rem; margin-top: 12px }
 .actions { flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line) }
 .link { color: var(--teal); background: none; border: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; min-height: 32px }
@@ -94,6 +97,9 @@ thead th { font-size: .82rem; color: var(--muted); background: var(--paper) }
 th:first-child,td:first-child { text-align: left }
 #list tr.current { color: var(--teal); background: #eff9f4; font-weight: 650 }
 #list tr.current th:after { content: " •"; color: var(--teal) }
+#list tr { background: white }
+#list th:first-child { position: sticky; left: 0; background: inherit }
+#list thead tr { background: var(--paper) }
 #log th:nth-child(2),#log td:nth-child(2) { text-align: left }
 #method { margin: 0 0 10px; max-width: 850px }
 #method p { margin: 10px 0; font-size: .93rem }
@@ -347,6 +353,21 @@ function updateChoices(names) {
   refresh();
 }
 
+function smallSample(row) {
+  return row.balls < 24 || row.games.size < 5;
+}
+
+function showLeaders(panel, rows, label, metric, rate) {
+  panel.append(element("p", label, "leader"));
+  for (const row of rows.filter(item => item[metric] === rate)) {
+    const line = element("p");
+    line.append(element("strong", row.name + " (" + rate.toFixed(2) + ")"));
+    if (smallSample(row)) line.append(" ", element("span", "Small sample", "small"));
+    panel.append(line, element("p", "Runs " + row.runs + " · Balls " + row.balls
+      + " · Matches " + row.games.size + " · Dismissals " + row.outs));
+  }
+}
+
 function shortlist(ranking, minimum) {
   const pool = ranking.filter(row => !available.size || available.has(row.name));
   const eligible = pool.filter(row => row.balls >= minimum);
@@ -364,14 +385,11 @@ function shortlist(ranking, minimum) {
   if (!panel.hidden) {
     const low = eligible[0].rate;
     const high = Math.max(...eligible.map(row => row.outRate));
-    const names = key => eligible.filter(key).map(row => row.name).join(", ");
-    panel.replaceChildren(
-      element("strong", "Your shortlist · " + eligible.length + " of " + available.size + " qualify"),
-      element("p", "Lowest scoring rate · " + names(row => row.rate === low) + " (" + low.toFixed(2) + " runs per 100 balls)"),
-      element("p", high ? "Most dismissals per 100 balls · " + names(row => row.outRate === high)
-        + " (" + high.toFixed(2) + ")" : "None of these bowlers dismissed the batter in this sample."),
-      element("p", "Check the counts below. One wicket can shift the rate sharply in a short spell.", "muted")
-    );
+    panel.replaceChildren(element("strong", "Your shortlist · " + eligible.length + " of " + available.size + " qualify"));
+    showLeaders(panel, eligible, "Fewest runs per 100 balls", "rate", low);
+    if (high) showLeaders(panel, eligible, "Most dismissals per 100 balls", "outRate", high);
+    else panel.append(element("p", "None of these bowlers dismissed the batter in this sample.", "leader"));
+    panel.append(element("p", "Small sample means fewer than 24 balls or five matches. One wicket can change the rate sharply.", "muted"));
   }
   return eligible;
 }
@@ -471,7 +489,7 @@ function refresh(event) {
   const check = sensitivity(...picks);
   get("sensitivity").hidden = !check;
   get("sensitivity").textContent = check;
-  if (picks.some(row => row.balls < 24 || row.games.size < 5)) {
+  if (picks.some(smallSample)) {
     get("warning").hidden = false;
     get("warning").textContent = "Small sample. At least one record covers fewer than 24 balls or five matches. A single spell can change the comparison.";
   }
