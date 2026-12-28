@@ -26,6 +26,29 @@ Moving from 191 to 201 changed the outcome of **863** successful chases. That me
 
 In full-match mode, the simulator first generates Bengaluru's innings and sets the target one run higher. The median first-innings score is **187**, with the 10th and 90th percentiles at **154 and 215**. Punjab wins 2,690 simulations, Bengaluru wins 2,250 and 60 end level. The example scorecard shows only trial one.
 
+## How well did the score ranges hold up?
+
+**The historical median was slightly closer to the actual scores.** In a separate replay of the 2025 season, the simulator's middle 80% range contained only 40 of 61 first-innings totals (65.6%). Nine scores fell below the range and 12 above it.
+
+| Estimate using only earlier dates | Mean absolute error | Scores inside P10–P90 | Mean range width |
+| --- | ---: | ---: | ---: |
+| Median of 5,000 simulated first innings | 29.28 runs | 40/61 | 59.03 runs |
+| Median of earlier first-innings totals | 28.56 runs | 48/61 | 80.46 runs |
+
+For each match date I rebuilt the team and league profiles from completed first innings and their fixtures on earlier dates in 2025. Both games of a doubleheader use the same history. The simulator knows who bats first. It uses the same 120-event smoothing and seed 2025 as the dashboard. The benchmark uses the median and empirical 10th and 90th percentiles of those earlier totals. Coverage includes both endpoints.
+
+The data contains 74 matches. I counted an innings as complete at 120 legal balls or ten wickets. Two first innings ended earlier (1473471 and 1473495). A shortened or absent chase does not disqualify a completed first innings. The ten-match minimum for earlier history leaves 11 warm-up games because both games on March 30 had just nine earlier matches. The remaining 61 start on March 31.
+
+For the June 3 final the simulator used 71 earlier completed first innings. Its median was 192 with a range of 163–220. Bengaluru scored 190. The interactive dashboard uses the entire season, including that match, so its median differs.
+
+The wider historical ranges covered more scores. The error difference is small, the test spans one season, and this check only evaluates first-innings scores. It cannot establish how reliable the win shares are.
+
+Run the [backtest](../analytics/simulator_backtest.py) with Python and Node.js 18 or newer. Add `--matches` to inspect each match. The [tests](../tests/test_simulator_backtest.py) reconcile prior runs, wickets and legal balls for every date.
+
+```bash
+python -m analytics.simulator_backtest
+```
+
 ## Model and assumptions
 
 - [Team profiles](../analytics/team_profiles.py) group regulation deliveries by season, batting or bowling side, innings and phase. A delivery records team runs (including extras), whether the ball is legal, and whether a team wicket fell. These outcomes stay together. Run-outs and retired out count. Retired hurt does not. A dot is a legal delivery with zero team runs.

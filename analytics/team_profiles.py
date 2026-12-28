@@ -39,8 +39,8 @@ def _fill(data, result, team_field=None, role=None):
         grid[inning - 1][PHASES.index(phase)] = _profile(int(matches[key]), events)
 
 
-def export_profiles(deliveries, matches):
-    """Group by season, innings and phase, preserving the season's team names."""
+def team_deliveries(deliveries, matches):
+    """Apply the same innings, legal-ball and team-wicket rules for every use."""
     data = regulation_balls(with_match_context(deliveries, matches))
     if not data["inning"].isin([1, 2]).all() or not data["over"].between(1, 20).all():
         raise ValueError("Expected regulation innings 1–2 and overs 1–20.")
@@ -49,7 +49,16 @@ def export_profiles(deliveries, matches):
     data["team_wicket"] = data["player_dismissed"].notna() & ~data["dismissal_kind"].isin(
         ["retired hurt", "retired not out"]
     )
+    return data
 
+
+def export_profiles(deliveries, matches):
+    """Group by season, innings and phase, preserving the season's team names."""
+    return profiles_from_rows(team_deliveries(deliveries, matches))
+
+
+def profiles_from_rows(data):
+    """Aggregate prepared rows, which may be restricted to past match dates."""
     result = {}
     for season, rows in data.groupby("season"):
         names = sorted(set(rows["batting_team"]) | set(rows["bowling_team"]))
