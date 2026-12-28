@@ -12,6 +12,22 @@ Consider Bengaluru batting first against Punjab using the full 2025 season. In t
 
 For a first pass, rank phases by the average of the two run rates minus the league rate for the same season, phase and innings. For each side, require at least three matches and 60 legal balls. These are screening choices. Playing conditions, schedule and which teams reached the last five overs can change the comparison.
 
+## Bowling when defending
+
+[Open Bengaluru’s second-innings bowling records](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death#bowling) for overs 16–20. Three of eight bowlers met the minimum of 24 legal balls across at least three matches in this phase in 2025. The records include all opponents.
+
+| Bowler | Matches | Legal balls | Runs charged | Wickets | Dots | Economy | Wickets per 100 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B Kumar | 6 | 48 | 104 | 3 | 11 | 13.00 | 6.25 |
+| JR Hazlewood | 5 | 47 | 89 | 5 | 19 | 11.36 | 10.64 |
+| Yash Dayal | 5 | 35 | 64 | 3 | 6 | 10.97 | 8.57 |
+
+Dayal conceded fewer runs per over. Hazlewood took wickets more often and delivered a higher share of dots. The difference is fragile. One more wicket in Dayal’s 35 balls would take his rate to 11.43 per 100, ahead of Hazlewood. Review the batters at the crease, the playing XI and overs left before choosing a bowler.
+
+Economy is six times runs charged divided by legal balls. Dayal conceded 58 off the bat, five wides and one no-ball for 64 charged runs. A bye and two leg-byes brought the team total off his deliveries to 67. Penalty runs also stay in team totals. Wickets count only bowler dismissals, including a stumping on a wide. Dots require a legal delivery with zero team runs. Rows with no legal balls retain counts and show dashes for rates.
+
+The cutoffs screen short records and do not guarantee a stable ranking. The cards compare unrounded rates, retain ties and require two selected bowlers meeting both minimums. Smaller samples remain visible in the table. Unticking bowlers changes only this comparison. The simulator draws from the full team record. Changing teams, season, innings or phase restores all qualifying bowlers.
+
 ## A controlled chase
 
 Set a target of **191 runs to win**. Use seed 2025 and compare the same 5,000 simulated Punjab chases with the target raised and lowered by ten. Each trial has its own random sequence, so finishing a chase early does not change the next trial.

@@ -16,9 +16,15 @@ The browser demo needs no login. For offline use, unzip the download and open `i
 
 With the default seed, [Punjab reached 191](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191#teams) in **2,441 of 5,000** simulations. [Raise the target to 201](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=201#teams) and the same draws yield **1,578** successful chases. Switch to **Full match** to simulate both innings, swap the batting order or open the over-by-over scorecard. Each season from 2008 to 2025 has its own team list.
 
-Choose **Copy scenario link** to reopen the same teams, batting order, season, target, random seed and phase chart. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
+Choose **Copy scenario link** to reopen the same teams, batting order, season, target, random seed, phase chart and bowling selections. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
 
 The simulator samples historical deliveries and holds the scoring process fixed as the target changes. In a [replay of 61 matches using only earlier dates](docs/team-analysis.md#how-well-did-the-score-ranges-hold-up), the simple historical median estimated first-innings scores slightly better. The simulation helps compare scenarios. Its win shares have no demonstrated predictive calibration.
+
+## Who could bowl the last five overs?
+
+[Compare Bengaluru’s 2025 death bowlers when defending](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death#bowling). Among bowlers with at least 24 legal balls across three or more matches, **Yash Dayal** had the lowest economy (10.97) and **JR Hazlewood** took the most wickets per 100 balls (10.64). Each bowled in five matches. These records cover all opponents.
+
+Untick an unavailable bowler to see how the comparison changes. **Copy bowling link** saves that selection. The [delivery counts and limitations](docs/team-analysis.md#bowling-when-defending) explain why a short spell can change the order. The simulator uses team totals throughout.
 
 ## A decision you can check
 

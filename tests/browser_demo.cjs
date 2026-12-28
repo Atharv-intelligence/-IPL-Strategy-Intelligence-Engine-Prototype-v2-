@@ -231,6 +231,14 @@ async function check(browser, width, demo) {
   await contains("phasePlot", "9.35", "8.21", "9.63");
   await contains("planTitle", "16–20");
   await contains("planDetail", "9.52", "8.66");
+  await select("bowlingPhase", "Powerplay");
+  await page.click("#reviewBowlers");
+  assert.equal(await page.locator("#bowlingPhase").inputValue(), "Death");
+  await contains("bowlingContext", punjab, "First innings", "All opponents");
+  await contains("economyLead", "Arshdeep Singh");
+  await contains("economyDetail", "9.48", "62 balls in 6 matches");
+  await contains("wicketDetail", "14.52");
+  await noOverflow();
   if (width < 960) {
     await page.click('a[href="#simulator"]');
     assert.ok(await page.locator("#simulator").isVisible());
@@ -340,6 +348,63 @@ async function check(browser, width, demo) {
   await contains("outcome", "2,250", "2,690", "60");
   await page.goto(demo + "?first=Punjab+Kings&second=Punjab+Kings#teams");
   assert.ok(await page.locator("#scenarioWarning").isVisible());
+
+  await page.goto(demo + "?season=2025&innings=2&phase=Death#bowling");
+  await contains("bowlingContext", bengaluru, "Second innings", "All opponents");
+  await contains("economyLead", "Yash Dayal");
+  await contains("economyDetail", "10.97", "35 balls in 5 matches");
+  await contains("wicketLead", "JR Hazlewood");
+  await contains("wicketDetail", "10.64", "47 balls in 5 matches");
+  const row = name => page.locator("#bowlerRows tr").filter({hasText: name});
+  for (const value of ["64 runs", "3 wkts", "17.1%", "6 dots"]) {
+    assert.ok((await row("Yash Dayal").innerText()).includes(value));
+  }
+  assert.match(await row("KH Pandya").innerText(), /Small sample/);
+  assert.equal(await row("KH Pandya").locator("input").count(), 0);
+  const option = name => page.getByRole("checkbox", {name});
+  const original = await text("outcome");
+  await option("JR Hazlewood").uncheck();
+  await contains("wicketLead", "Yash Dayal");
+  await select("phaseMetric", "dots");
+  assert.equal(await option("JR Hazlewood").isChecked(), false);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+  await page.click("#copyBowling");
+  const bowlingLink = new URL(await page.locator("#bowlingUrl").inputValue());
+  assert.equal(bowlingLink.hash, "#bowling");
+  assert.deepEqual(bowlingLink.searchParams.getAll("out"), ["JR Hazlewood"]);
+  await option("B Kumar").uncheck();
+  assert.ok(await page.locator("#bowlingUrl").isHidden());
+  assert.ok(await page.locator("#bowlingLeaders").isHidden());
+  await contains("bowlingWarning", "1 of 8");
+  assert.equal(await text("outcome"), original);
+  await page.goto(demo + bowlingLink.search + bowlingLink.hash);
+  assert.equal(await option("JR Hazlewood").isChecked(), false);
+  await contains("wicketLead", "Yash Dayal");
+  await select("bowlingPhase", "Middle");
+  assert.ok(await option("JR Hazlewood").isChecked());
+  await select("batFirst", "Rajasthan Royals");
+  await contains("wicketLead", "PWH de Silva", "K Kartikeya");
+  await contains("wicketDetail", "5.56", "2 tied");
+  await select("bowlingPhase", "Death");
+  assert.ok(await page.locator("#bowlingLeaders").isHidden());
+  await contains("bowlingWarning", "1 of");
+  await select("teamSeason", "2022");
+  await select("batFirst", "Sunrisers Hyderabad");
+  await contains("bowlingWarning", "0 of");
+  await select("teamSeason", "2012");
+  await select("batFirst", "Deccan Chargers");
+  assert.match(await row("JP Duminy").innerText(), /0 balls.*1 match\s+—\s+1 run/);
+  await noOverflow();
+  await page.goto(demo + "?second=Lucknow+Super+Giants&first=Mumbai+Indians&phase=Powerplay#bowling");
+  await contains("wicketLead", "No credited wickets");
+  await page.click("#bowlSecond");
+  await contains("bowlingContext", "Mumbai Indians", "Second innings");
+  assert.equal(await page.locator("#inningsTwo").getAttribute("aria-pressed"), "true");
+  for (const invalid of ["phase=NoSuchPhase", "phase=Death&phase=Middle", "out=Unknown"]) {
+    await page.goto(demo + "?" + invalid + "#bowling");
+    assert.ok(await page.locator("#bowlingLinkWarning").isVisible());
+    await contains("bowlingContext", punjab, "First innings");
+  }
   await page.goto(demo + "#teams");
   await page.locator("#teamLab").waitFor();
   await contains("phasePlot", "9.35", "8.21", "9.63");

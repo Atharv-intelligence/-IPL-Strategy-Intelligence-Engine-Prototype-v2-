@@ -6,7 +6,10 @@
   const trials = 5000;
   const first = el("batFirst"), second = el("chasing"), year = el("teamSeason");
   const target = el("targetRuns");
-  const copy = el("copyScenario"), link = el("scenarioUrl"), status = el("copyStatus");
+  const phase = el("bowlingPhase");
+  const eligible = p => p.balls >= 24 && p.matches >= 3;
+  const omitted = new Set();
+  const copy = el("copyScenario");
   const seasons = Object.keys(teamSeasons).sort().reverse();
   const season = () => teamSeasons[year.value];
   const code = name => name === "Punjab Kings" ? "PBKS" : name === "Kings XI Punjab" ? "KXIP"
@@ -18,7 +21,7 @@
     if (names.includes(value)) select.value = value;
   }
 
-  function populate(a, b) {
+  function populate(a, b, exclusions = []) {
     const names = Object.keys(season().teams);
     // Keep the franchise selected across a rename without pooling its records.
     const renames = [
@@ -35,6 +38,8 @@
     if (!names.includes(b) || b === a) b = names.find(name => name !== a);
     choose(first, names.filter(name => name !== b), a);
     choose(second, names.filter(name => name !== a), b);
+    omitted.clear();
+    for (const name of exclusions) omitted.add(name);
     renderPhases();
     run();
   }
@@ -45,6 +50,9 @@
   function plan(rows, batter, bowler) {
     const supported = rows.filter(r => !small(r.bat) && !small(r.bowl));
     const title = el("planTitle"), detail = el("planDetail");
+    const review = el("reviewBowlers");
+    review.textContent = `Review ${bowler} bowlers ↓`;
+    review.onclick = null;
     if (!supported.length) {
       title.textContent = "Too little history to rank the phases";
       detail.textContent = "Check the totals or try a different season.";
@@ -53,6 +61,13 @@
     const gap = r => (rate(r.bat) + rate(r.bowl)) / 2 - rate(r.league);
     const best = supported.sort((a, b) => gap(b) - gap(a))[0];
     const {bat, bowl, index, league} = best;
+    review.textContent = `Review ${bowler} bowlers in overs ${windows[index]} ↓`;
+    review.onclick = () => {
+      if (phase.value !== best.name) {
+        phase.value = best.name;
+        phase.onchange();
+      }
+    };
     const edge = gap(best);
     title.textContent = edge > 0
       ? `Where ${batter} could press · Overs ${windows[index]}`
@@ -99,6 +114,83 @@
       rows.map(r => row(`${r.name} · ${bat} bat`, r.bat) + row(`${r.name} · ${bowl} bowl`, r.bowl)
         + row(`${r.name} · League`, r.league)).join("") + "</tbody>";
     plan(rows, bat, bowl);
+    renderBowling(b, teams[b].bowlers[inning][phases.indexOf(phase.value)]);
+  }
+
+  function compareOptions(records) {
+    const pool = records.filter(p => eligible(p) && !omitted.has(p.name));
+    const warning = el("bowlingWarning");
+    warning.hidden = pool.length >= 2;
+    el("bowlingLeaders").hidden = !warning.hidden;
+    if (pool.length < 2) {
+      warning.textContent = records.length
+        ? `Selected bowlers meeting both cutoffs · ${pool.length} of ${records.length}. A comparison needs at least two.`
+        : "No deliveries recorded for this phase.";
+      return;
+    }
+    // Compare fractions before rounding. Keep every bowler with the same rate.
+    function leaders(key, direction) {
+      const gap = (a, b) => a[key] * b.balls - b[key] * a.balls;
+      const best = pool.reduce((a, b) => direction * gap(a, b) > 0 ? a : b);
+      return pool.filter(p => gap(p, best) === 0);
+    }
+    function card(id, rows, key, units) {
+      const value = rate(rows[0], key);
+      const none = key === "wickets" && !value;
+      el(id + "Lead").textContent = none ? "No credited wickets" : rows.map(p => p.name).join(" · ");
+      el(id + "Detail").textContent = none ? "No difference in this sample" :
+        `${value.toFixed(2)} ${units} · ` + (rows.length > 1 ? `${rows.length} tied` :
+          `${rows[0].balls} balls in ${rows[0].matches} matches`);
+    }
+    card("economy", leaders("runs", -1), "runs", "runs per over");
+    card("wicket", leaders("wickets", 1), "wickets", "per 100 balls");
+  }
+
+  function renderBowling(side, records) {
+    el("bowlingContext").textContent = `${side} · ${year.value} · ${inning ? "Second" : "First"} innings · All opponents`;
+    for (const [i, id] of ["bowlFirst", "bowlSecond"].entries()) {
+      el(id).textContent = code(i ? first.value : second.value) + " bowling";
+      el(id).setAttribute("aria-pressed", i === inning);
+    }
+    const body = el("bowlerRows");
+    body.replaceChildren();
+    for (const p of records) {
+      const row = body.insertRow();
+      const heading = document.createElement("th");
+      heading.scope = "row";
+      row.append(heading);
+      if (eligible(p)) {
+        const label = document.createElement("label");
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.checked = !omitted.has(p.name);
+        check.onchange = () => {
+          if (check.checked) omitted.delete(p.name);
+          else omitted.add(p.name);
+          clearShare();
+          compareOptions(records);
+        };
+        label.append(check, p.name);
+        heading.append(label);
+      } else {
+        heading.textContent = p.name;
+        const flag = document.createElement("small");
+        flag.className = "small";
+        flag.textContent = "Small sample";
+        heading.append(flag);
+      }
+      const sample = document.createElement("small");
+      sample.textContent = `${p.balls} ${p.balls === 1 ? "ball" : "balls"} · ${p.matches} ${p.matches === 1 ? "match" : "matches"}`;
+      heading.append(sample);
+      for (const [key, unit] of [["runs", "runs"], ["wickets", "wkts"], ["dots", "dots"]]) {
+        const cell = row.insertCell();
+        cell.textContent = !p.balls ? "—" : key === "dots" ? rate(p, key).toFixed(1) + "%" : rate(p, key).toFixed(2);
+        const total = document.createElement("small");
+        total.textContent = p[key] + " " + (p[key] === 1 ? unit.slice(0, -1) : unit);
+        cell.append(total);
+      }
+    }
+    compareOptions(records);
   }
 
   function sampleCard([opening, chase], a, b, goal) {
@@ -170,29 +262,38 @@
   }
 
   function clearShare() {
-    link.hidden = el("scenarioWarning").hidden = true;
-    status.textContent = link.value = "";
+    el("scenarioUrl").hidden = el("bowlingUrl").hidden = el("scenarioWarning").hidden = true;
+    el("bowlingLinkWarning").hidden = true;
+    el("copyStatus").textContent = el("bowlingStatus").textContent = "";
+    el("scenarioUrl").value = el("bowlingUrl").value = "";
   }
 
-  copy.onclick = async () => {
+  async function share(bowling) {
+    const link = el(bowling ? "bowlingUrl" : "scenarioUrl");
+    const status = el(bowling ? "bowlingStatus" : "copyStatus");
+    link.hidden = true;
     // Use only public settings, even when running from a local file or iframe.
     const url = new URL("https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#teams");
     url.search = new URLSearchParams({
       season: year.value, first: first.value, second: second.value,
-      seed, innings: inning + 1, metric: el("phaseMetric").value,
+      seed, innings: inning + 1, metric: el("phaseMetric").value, phase: phase.value,
     });
-    if (fixed) url.searchParams.set("target", target.valueAsNumber);
+    for (const name of omitted) url.searchParams.append("out", name);
+    if (bowling) url.hash = "bowling";
+    if (fixed && target.validity.valid) url.searchParams.set("target", target.valueAsNumber);
     link.value = url.href;
     try {
       await navigator.clipboard.writeText(url.href);
-      if (link.value === url.href) status.textContent = "Scenario link copied.";
+      if (link.value === url.href) status.textContent = bowling ? "Bowling link copied." : "Scenario link copied.";
     } catch {
       if (link.value !== url.href) return; // Controls changed while copying.
-      status.textContent = "Copy this link to replay the scenario.";
+      status.textContent = bowling ? "Copy this link to reopen the comparison." : "Copy this link to replay the scenario.";
       link.hidden = false;
       link.select();
     }
-  };
+  }
+  copy.onclick = () => share(false);
+  el("copyBowling").onclick = () => share(true);
 
   function restore(params = new URLSearchParams()) {
     const selected = params.get("season") ?? "2025";
@@ -202,46 +303,60 @@
     const number = params.get("seed") ?? "2025";
     const chart = params.get("innings") ?? (goal === null ? "1" : "2");
     const metric = params.get("metric") ?? "runs";
-    const keys = ["season", "first", "second", "seed", "innings", "metric", "target"];
+    const windowName = params.get("phase") ?? "Death";
+    const exclusions = params.getAll("out");
+    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase"];
     if (!teams || keys.some(key => params.getAll(key).length > 1)
+        || !phases.includes(windowName)
         || ((a !== null || b !== null) && (a === b || !Object.hasOwn(teams, a) || !Object.hasOwn(teams, b)))
         || !/^\d{1,10}$/.test(number) || Number(number) > 0xffffffff
         || !["1", "2"].includes(chart) || !["runs", "wickets", "dots"].includes(metric)) {
       restore();
-      el("scenarioWarning").hidden = false;
+      el("scenarioWarning").hidden = el("bowlingLinkWarning").hidden = false;
       return;
     }
     seed = Number(number);
     inning = Number(chart) - 1;
+    phase.value = windowName;
     mode(goal !== null);
     // An invalid target leaves the chase visibly incomplete until corrected.
     target.value = goal === null ? "191" : /^\d{1,3}$/.test(goal) ? goal : "";
     el("phaseMetric").value = metric;
     el("teamEvidence").open = el("overLog").open = false;
     choose(year, seasons, selected);
-    populate(a ?? "Royal Challengers Bengaluru", b ?? "Punjab Kings");
+    populate(a ?? "Royal Challengers Bengaluru", b ?? "Punjab Kings", exclusions);
+    const options = teams[inning ? first.value : second.value].bowlers[inning][phases.indexOf(windowName)];
+    if (omitted.size !== exclusions.length || exclusions.some(name => !options.some(p => eligible(p) && p.name === name))) {
+      restore();
+      el("scenarioWarning").hidden = el("bowlingLinkWarning").hidden = false;
+    }
   }
 
   for (const field of [year, first, second]) field.onchange = () => populate(first.value, second.value);
   el("swapTeams").onclick = () => populate(second.value, first.value);
   el("resetTeams").onclick = () => restore();
   el("phaseMetric").onchange = renderPhases;
+  phase.onchange = () => { omitted.clear(); renderPhases(); };
+  function showInning(i) {
+    if (i !== inning) omitted.clear();
+    inning = i;
+    renderPhases();
+  }
   for (const [i, id] of ["inningsOne", "inningsTwo"].entries()) {
-    el(id).onclick = () => { inning = i; renderPhases(); };
+    el(id).onclick = el(i ? "bowlSecond" : "bowlFirst").onclick = () => showInning(i);
   }
   el("fullMatch").onclick = () => { mode(false); run(); };
-  el("targetChase").onclick = () => { mode(true); inning = 1; renderPhases(); run(); };
+  el("targetChase").onclick = () => { mode(true); showInning(1); run(); };
   target.oninput = run;
   el("rerun").onclick = () => { seed = (seed + 1) >>> 0; run(); };
 
   // Streamlit includes the dashboard by itself. The public and offline pages
   // retain both views so switching modes preserves each set of selections.
   function showView() {
-    const teams = !el("playerLab") || ["#teams", "#teamMethod", "#simulator", "#teamSetup"].includes(location.hash);
+    const teams = !el("playerLab") || ["#teams", "#teamMethod", "#simulator", "#teamSetup", "#bowling"].includes(location.hash);
     el("teamLab").hidden = !teams;
     if (teams && !year.options.length) {
       restore(new URLSearchParams(location.search));
-      if (location.hash === "#simulator") el("simulator").scrollIntoView();
     }
     if (!el("playerLab")) return;
     el("playerLab").hidden = el("playerTitle").hidden = teams;
@@ -252,6 +367,20 @@
     }
     el("guide").href = teams ? "#teamMethod" : "#method";
     if (location.hash === "#teamMethod") el("teamMethod").open = true;
+    if (["#simulator", "#bowling"].includes(location.hash)) el(location.hash.slice(1)).scrollIntoView();
+  }
+  // In Streamlit's srcdoc iframe, fragment links otherwise load the host app
+  // inside itself. Keep focus and the current simulation in this dashboard.
+  if (!el("playerLab")) {
+    for (const anchor of document.querySelectorAll('#teamLab a[href^="#"]')) {
+      anchor.addEventListener("click", event => {
+        event.preventDefault();
+        const section = el(anchor.hash.slice(1));
+        section.tabIndex = -1;
+        section.focus({preventScroll: true});
+        section.scrollIntoView();
+      });
+    }
   }
   window.addEventListener("hashchange", showView);
   showView();

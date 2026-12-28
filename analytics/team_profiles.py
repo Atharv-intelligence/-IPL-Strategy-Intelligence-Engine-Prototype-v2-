@@ -53,8 +53,29 @@ def team_deliveries(deliveries, matches):
 
 
 def export_profiles(deliveries, matches):
-    """Group by season, innings and phase, preserving the season's team names."""
-    return profiles_from_rows(team_deliveries(deliveries, matches))
+    """Add historical bowling options only to the dashboard's team profiles."""
+    data = team_deliveries(deliveries, matches)
+    result = profiles_from_rows(data)
+    for season in result.values():
+        for team in season["teams"].values():
+            team["bowlers"] = [[[] for _ in PHASES] for _ in (1, 2)]
+
+    # A bye costs the team a run but the bowler none. It still breaks a dot.
+    if data["bowler"].isna().any():
+        raise ValueError("Missing bowler on a regulation delivery.")
+    data["dot"] = data["legal"] & data["total_runs"].eq(0)
+    keys = ["season", "bowling_team", "inning", "phase", "bowler"]
+    records = data.groupby(keys, as_index=False, sort=False).agg(
+        matches=("match_id", "nunique"), balls=("legal", "sum"),
+        runs=("charged_runs", "sum"), wickets=("bowler_wicket", "sum"), dots=("dot", "sum"),
+    ).sort_values(["balls", "bowler"], ascending=[False, True])
+    for row in records.itertuples(index=False):
+        grid = result[str(row.season)]["teams"][row.bowling_team]["bowlers"]
+        grid[row.inning - 1][PHASES.index(row.phase)].append({
+            "name": row.bowler, "matches": row.matches, "balls": row.balls,
+            "runs": row.runs, "wickets": row.wickets, "dots": row.dots,
+        })
+    return result
 
 
 def profiles_from_rows(data):

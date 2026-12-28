@@ -190,6 +190,7 @@
         <div class="tactic">
           <strong id="planTitle"></strong>
           <p id="planDetail"></p>
+          <a id="reviewBowlers" href="#bowling"></a>
         </div>
         <details id="teamEvidence">
           <summary>Check the phase totals</summary>
@@ -239,6 +240,45 @@
         <a class="jump" href="#teamSetup">Change the teams ↑</a>
       </section>
     </div>
+    <section class="panel" id="bowling" aria-labelledby="bowlingTitle">
+      <div class="line">
+        <h2 id="bowlingTitle">Bowling options</h2>
+        <select id="bowlingPhase" aria-label="Bowling phase">
+          <option value="Powerplay">Powerplay · 1–6</option>
+          <option value="Middle">Middle · 7–15</option>
+          <option value="Death" selected>Death · 16–20</option>
+        </select>
+      </div>
+      <div class="modes" role="group" aria-label="Bowling side">
+        <button id="bowlFirst" aria-pressed="true"></button>
+        <button id="bowlSecond" aria-pressed="false"></button>
+      </div>
+      <p id="bowlingLinkWarning" class="small" role="alert" hidden>This link has invalid settings. Showing the default 2025 match.</p>
+      <p id="bowlingContext"></p>
+      <p class="team-caption">Compare bowlers with at least 24 legal balls across 3 or more matches. A single wicket can shift the order.</p>
+      <div aria-live="polite" aria-atomic="true">
+        <div id="bowlingLeaders">
+          <div><span>Lowest economy</span><strong id="economyLead"></strong><p id="economyDetail"></p></div>
+          <div><span>Most wickets per 100 balls</span><strong id="wicketLead"></strong><p id="wicketDetail"></p></div>
+        </div>
+        <p id="bowlingWarning" class="small" hidden></p>
+      </div>
+      <p class="team-caption" id="selectionHint">Untick unavailable bowlers. Changing teams, innings, season or phase resets the list.</p>
+      <div class="scroll">
+        <table aria-label="Bowling records by legal balls bowled" id="bowlerTable">
+          <thead><tr><th>Bowler</th><th>Economy</th><th>Wkts/100</th><th>Dot %</th></tr></thead>
+          <tbody id="bowlerRows"></tbody>
+        </table>
+      </div>
+      <p class="team-caption">Economy counts runs off the bat, wides and no-balls per six legal balls. Wickets exclude run-outs. Dots are legal balls with no team runs. A dash means no legal balls.</p>
+      <p class="team-caption">These records show past usage. Check the playing XI and overs remaining before making a decision. The simulator always uses team totals.</p>
+      <div class="line sim-controls">
+        <a class="link" href="#teamSetup">Change teams or season ↑</a>
+        <button id="copyBowling" type="button">Copy bowling link</button>
+      </div>
+      <p id="bowlingStatus" role="status"></p>
+      <input id="bowlingUrl" aria-label="Bowling comparison link" type="text" readonly hidden>
+    </section>
     <details id="teamMethod" class="panel">
       <summary>How the analysis and simulation work</summary>
       <p>Each team’s record covers all opponents in the chosen season, innings and phase. The vertical marker shows the league rate. Runs per over use six legal balls. Wicket and dot rates use 100 legal balls. Super Overs are excluded. Shortened matches keep their recorded deliveries and the usual phase boundaries.</p>
