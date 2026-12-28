@@ -14,9 +14,11 @@ The browser demo needs no login. For offline use, unzip the download and open `i
 
 [Open Team Tactics](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#teams) with Bengaluru batting first against Punjab in 2025. Compare scoring, wickets and dot balls by phase against the league. The final five overs stand out. Bengaluru scored 11.83 runs per over, but lost 9.52 wickets per 100 legal balls compared with the league’s 8.66. Both teams’ records cover all opponents.
 
-Select **Set a target**. With the default seed, Punjab reached 191 in **2,441 of 5,000** simulations. Raise the target to 201 and the same draws yield **1,578** successful chases. Switch to **Full match** to simulate both innings, swap the batting order or open the over-by-over scorecard. Each season from 2008 to 2025 has its own team list.
+With the default seed, [Punjab reached 191](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191#teams) in **2,441 of 5,000** simulations. [Raise the target to 201](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=201#teams) and the same draws yield **1,578** successful chases. Switch to **Full match** to simulate both innings, swap the batting order or open the over-by-over scorecard. Each season from 2008 to 2025 has its own team list.
 
-The simulator samples historical deliveries and holds the scoring process fixed as the target changes. These scenarios cannot forecast a fixture. [Check the figures, assumptions and reproduction commands](docs/team-analysis.md).
+Choose **Copy scenario link** to reopen the same teams, batting order, season, target, random seed and phase chart. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
+
+The simulator samples historical deliveries and holds the scoring process fixed as the target changes. In a [replay of 61 matches using only earlier dates](docs/team-analysis.md#how-well-did-the-score-ranges-hold-up), the simple historical median estimated first-innings scores slightly better. The simulation helps compare scenarios. Its win shares have no demonstrated predictive calibration.
 
 ## A decision you can check
 

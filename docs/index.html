@@ -211,10 +211,12 @@
           <span id="requiredRate"></span>
         </div>
         <p id="simError" role="alert" hidden>Enter a whole number from 1 to 400 runs to win.</p>
+        <p id="scenarioWarning" role="alert" hidden>This link has invalid settings. Showing the default 2025 match.</p>
         <div id="simulation">
           <p class="team-caption" id="simCaption"></p>
           <div id="outcome" aria-live="polite" aria-atomic="true"></div>
           <div id="rangeSummary"></div>
+          <p class="team-caption" id="rangeCheck" hidden>In a 2025 replay using only earlier dates, the middle 80% range contained 40 of 61 actual first-innings totals.</p>
           <div class="line sample-heading">
             <strong id="sampleTitle">One simulated match</strong>
             <span id="sampleTarget"></span>
@@ -228,8 +230,11 @@
         </div>
         <div class="line sim-controls">
           <span id="seedLabel"></span>
+          <button id="copyScenario" type="button">Copy scenario link</button>
           <button id="rerun">Run again</button>
         </div>
+        <p id="copyStatus" role="status"></p>
+        <input id="scenarioUrl" aria-label="Scenario link" type="text" readonly hidden>
         <p class="team-caption">These are simulation frequencies. Each trial samples historical deliveries without adjusting for today’s teams or match conditions.</p>
         <a class="jump" href="#teamSetup">Change the teams ↑</a>
       </section>
@@ -241,6 +246,7 @@
       <p>Each simulated delivery samples runs, legality and wicket together. The batting and bowling records get equal weight after each is blended with 120 delivery events drawn proportionally from the season’s league record for that innings and phase. That smoothing weight is a modelling choice. Smaller samples rely more on the league.</p>
       <p>Innings end at 120 legal balls, 10 wickets or a successful chase. Ties stand. The score range runs from the 10th to the 90th percentile. The chart shows the first trial. In chase mode the dashed line marks the target. Comparing targets reuses the same random draws. Run again changes the seed and Reset restores it.</p>
       <p>The model assumes independent deliveries. It omits lineups, venues, weather, revised targets, free hits and changes of tactics under pressure. The season data includes the final. These scenarios cannot predict the outcome of a future match.</p>
+      <p>In a separate replay of 61 matches in 2025, the simulated first-innings median missed by 29.28 runs on average. Using the median of earlier totals missed by 28.56. Both used only completed first innings from earlier dates in that season. This check does not evaluate win shares. <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#how-well-did-the-score-ranges-hold-up" target="_blank" rel="noopener">See the replay and tests ↗</a></p>
     </details>
   </section>
   <!-- End team dashboard -->
@@ -651,7 +657,8 @@ const watson = params.get("example") === "watson";
 example(watson ? "SR Watson" : "V Kohli");
 if (watson) {
   get("omission").open = true;
-} else if (params.has("season") && [...get("season").options].some(o => o.value === params.get("season"))) {
+} else if (params.has("season") && !params.has("first") && !params.has("target")
+    && [...get("season").options].some(o => o.value === params.get("season"))) {
   get("season").value = params.get("season");
   const minimum = Number(params.get("minimum"));
   if (Number.isInteger(minimum) && minimum >= 1 && minimum <= get("minimum").max) {

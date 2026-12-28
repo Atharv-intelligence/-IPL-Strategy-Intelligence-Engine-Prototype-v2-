@@ -6,6 +6,7 @@
   const trials = 5000;
   const first = el("batFirst"), second = el("chasing"), year = el("teamSeason");
   const target = el("targetRuns");
+  const copy = el("copyScenario"), link = el("scenarioUrl"), status = el("copyStatus");
   const seasons = Object.keys(teamSeasons).sort().reverse();
   const season = () => teamSeasons[year.value];
   const code = name => name === "Punjab Kings" ? "PBKS" : name === "Kings XI Punjab" ? "KXIP"
@@ -63,6 +64,7 @@
   }
 
   function renderPhases() {
+    clearShare();
     const {teams, league} = season();
     const [a, b] = inning ? [second.value, first.value] : [first.value, second.value];
     const bat = code(a), bowl = code(b);
@@ -128,10 +130,12 @@
   }
 
   function run() {
+    clearShare();
     const valid = !fixed || target.validity.valid;
     el("simError").hidden = valid;
     el("simulation").hidden = !valid;
-    el("rerun").disabled = !valid;
+    el("rangeCheck").hidden = fixed || year.value !== "2025";
+    copy.disabled = el("rerun").disabled = !valid;
     el("requiredRate").textContent = valid && fixed ? `${(target.valueAsNumber / 20).toFixed(2)} needed per over` : "";
     if (!valid) return;
     const goal = fixed ? target.valueAsNumber : null;
@@ -165,20 +169,62 @@
     el("fullMatch").setAttribute("aria-pressed", !fixed);
   }
 
-  function reset() {
-    seed = 2025;
-    inning = 0;
-    mode(false);
-    target.value = 191;
-    el("phaseMetric").value = "runs";
+  function clearShare() {
+    link.hidden = el("scenarioWarning").hidden = true;
+    status.textContent = link.value = "";
+  }
+
+  copy.onclick = async () => {
+    // Use only public settings, even when running from a local file or iframe.
+    const url = new URL("https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#teams");
+    url.search = new URLSearchParams({
+      season: year.value, first: first.value, second: second.value,
+      seed, innings: inning + 1, metric: el("phaseMetric").value,
+    });
+    if (fixed) url.searchParams.set("target", target.valueAsNumber);
+    link.value = url.href;
+    try {
+      await navigator.clipboard.writeText(url.href);
+      if (link.value === url.href) status.textContent = "Scenario link copied.";
+    } catch {
+      if (link.value !== url.href) return; // Controls changed while copying.
+      status.textContent = "Copy this link to replay the scenario.";
+      link.hidden = false;
+      link.select();
+    }
+  };
+
+  function restore(params = new URLSearchParams()) {
+    const selected = params.get("season") ?? "2025";
+    const a = params.get("first"), b = params.get("second");
+    const teams = seasons.includes(selected) && teamSeasons[selected].teams;
+    const goal = params.get("target");
+    const number = params.get("seed") ?? "2025";
+    const chart = params.get("innings") ?? (goal === null ? "1" : "2");
+    const metric = params.get("metric") ?? "runs";
+    const keys = ["season", "first", "second", "seed", "innings", "metric", "target"];
+    if (!teams || keys.some(key => params.getAll(key).length > 1)
+        || ((a !== null || b !== null) && (a === b || !Object.hasOwn(teams, a) || !Object.hasOwn(teams, b)))
+        || !/^\d{1,10}$/.test(number) || Number(number) > 0xffffffff
+        || !["1", "2"].includes(chart) || !["runs", "wickets", "dots"].includes(metric)) {
+      restore();
+      el("scenarioWarning").hidden = false;
+      return;
+    }
+    seed = Number(number);
+    inning = Number(chart) - 1;
+    mode(goal !== null);
+    // An invalid target leaves the chase visibly incomplete until corrected.
+    target.value = goal === null ? "191" : /^\d{1,3}$/.test(goal) ? goal : "";
+    el("phaseMetric").value = metric;
     el("teamEvidence").open = el("overLog").open = false;
-    choose(year, seasons, "2025");
-    populate("Royal Challengers Bengaluru", "Punjab Kings");
+    choose(year, seasons, selected);
+    populate(a ?? "Royal Challengers Bengaluru", b ?? "Punjab Kings");
   }
 
   for (const field of [year, first, second]) field.onchange = () => populate(first.value, second.value);
   el("swapTeams").onclick = () => populate(second.value, first.value);
-  el("resetTeams").onclick = reset;
+  el("resetTeams").onclick = () => restore();
   el("phaseMetric").onchange = renderPhases;
   for (const [i, id] of ["inningsOne", "inningsTwo"].entries()) {
     el(id).onclick = () => { inning = i; renderPhases(); };
@@ -194,7 +240,7 @@
     const teams = !el("playerLab") || ["#teams", "#teamMethod", "#simulator", "#teamSetup"].includes(location.hash);
     el("teamLab").hidden = !teams;
     if (teams && !year.options.length) {
-      reset();
+      restore(new URLSearchParams(location.search));
       if (location.hash === "#simulator") el("simulator").scrollIntoView();
     }
     if (!el("playerLab")) return;

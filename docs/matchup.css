@@ -560,7 +560,7 @@ footer span { margin-right: auto }
   color: var(--text);
   cursor: text;
 }
-#simError { color: var(--warning); padding: 10px 0 }
+#simError, #scenarioWarning { color: var(--warning); padding: 10px 0 }
 #outcome { margin: 18px auto }
 .shares, .split-bar, #rangeSummary, .thresholds, #sampleLegend { display: flex; justify-content: space-between }
 .shares > div { font-size: 12px; font-weight: 560 }
@@ -581,13 +581,20 @@ footer span { margin-right: auto }
 }
 #rangeSummary strong { color: var(--text); display: block; font-weight: 700; font-size: 19px }
 #rangeSummary > span:nth-child(2) { text-align: right }
+#rangeCheck { margin-top: 8px }
+#teamMethod a { color: var(--a); text-decoration: underline }
 .thresholds { width: 100% }
 .sample-heading { margin-top: 20px }
 #sampleLegend { font-size: 12px; font-weight: 600; flex-wrap: wrap; gap: 6px; margin: 8px 0 }
 #scorePlot svg { width: 100%; display: block }
 #scorePlot text { font-size: 11px; fill: var(--muted) }
 #overLog { border-bottom: 1px solid var(--line); padding-bottom: 4px }
-.sim-controls { margin: 12px auto }
+.sim-controls { margin: 12px auto; gap: 8px }
+#seedLabel { margin-right: auto }
+#copyScenario { font-size: 13px }
+#copyStatus:not(:empty) { color: var(--a); font-size: 13px; margin-bottom: 8px }
+#scenarioUrl { width: 100%; color: var(--text); background: var(--field); border: 1px solid var(--rail);
+  border-radius: 8px; padding: 10px; margin-bottom: 12px; cursor: text }
 #rerun { background: var(--a); color: var(--bg); font-size: 13px; border: 0 }
 #rerun:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 22%, transparent) }
 @media (max-width: 960px) {
@@ -617,4 +624,6 @@ footer span { margin-right: auto }
   .shares strong { font-size: clamp(23px, 7.5vw, 30px) }
   #targetControls label { flex: none }
   #targetRuns { width: 66px; margin-left: 5px }
+  #seedLabel { flex-basis: 100% }
+  #copyScenario, #rerun { font-size: 12px; padding-inline: 9px; flex-grow: 1 }
 }

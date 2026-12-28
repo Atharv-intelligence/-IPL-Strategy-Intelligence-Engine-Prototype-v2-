@@ -250,11 +250,14 @@ async function check(browser, width, demo) {
   // Changing the chart must not resample the match or reverse the batting order.
   await contains("outcome", "2,250", "2,690", "60");
   await contains("rangeSummary", "154", "187", "215");
+  await contains("rangeCheck", "40 of 61");
+  assert.ok(await page.locator("#rangeCheck").isVisible());
   await contains("sampleLegend", "175/7", "180/3");
   await page.click("#overLog summary");
   await contains("scoreTable", "175/7", "180/3");
   await noOverflow();
   await page.click("#targetChase");
+  assert.ok(await page.locator("#rangeCheck").isHidden());
   const target = page.locator("#targetRuns");
   assert.equal(await target.inputValue(), "191");
   await contains("outcome", "2,462", "2,441", "97");
@@ -263,6 +266,7 @@ async function check(browser, width, demo) {
     await target.fill(invalid);
     assert.equal(await page.locator("#simError").isVisible(), true);
     assert.equal(await page.locator("#simulation").isVisible(), false);
+    assert.ok(await page.locator("#copyScenario").isDisabled());
   }
   await target.fill("180");
   assert.equal(await page.locator("#simError").isVisible(), false);
@@ -283,6 +287,25 @@ async function check(browser, width, demo) {
   await select("batFirst", "Mumbai Indians");
   await select("chasing", "Chennai Super Kings");
   await contains("simCaption", "CSK chasing 200 against MI");
+  // No access to the system clipboard is needed for either path.
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+  await page.click("#inningsOne");
+  await page.click("#copyScenario");
+  const fallback = page.locator("#scenarioUrl");
+  assert.ok(await fallback.isVisible());
+  const shared = new URL(await fallback.inputValue());
+  assert.equal(shared.origin + shared.pathname, "https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/");
+  assert.equal(shared.hash, "#teams");
+  assert.equal(shared.searchParams.has("minimum"), false);
+  const snapshot = async () => Promise.all(["teamContext", "phasePlot", "simCaption", "seedLabel", "outcome", "sampleLegend"].map(text));
+  const expected = await snapshot();
+  await noOverflow();
+  await page.click("#inningsTwo");
+  assert.ok(await fallback.isHidden());
+  await page.goto(demo + shared.search + shared.hash);
+  assert.deepEqual(await snapshot(), expected);
+  assert.equal(await page.locator("#phaseMetric").inputValue(), "dots");
+  assert.equal(await target.inputValue(), "200");
   await select("teamSeason", "2008");
   assert.equal(await page.locator(`#batFirst option[value="${punjab}"]`).count(), 0);
   assert.notEqual(await page.locator("#batFirst").inputValue(), await page.locator("#chasing").inputValue());
@@ -291,9 +314,32 @@ async function check(browser, width, demo) {
   assert.equal(await text("seedLabel"), initialSeed);
   assert.equal(await target.isVisible(), false);
   await contains("outcome", "2,250", "2,690", "60");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: {writeText: async value => { window.copied = value; }}
+  }));
+  await page.click("#copyScenario");
+  await contains("copyStatus", "copied");
+  const fullLink = new URL(await page.evaluate(() => window.copied));
+  assert.equal(fullLink.searchParams.has("target"), false);
+  await page.click("#rerun");
+  assert.equal(await text("copyStatus"), "");
   await page.click("#playerView");
   await page.locator("#playerLab").waitFor();
   assert.match(await text("insight"), /32\.08/);
+  await page.goto(demo + "?season=2025&target=191#teams");
+  await contains("outcome", "2,441");
+  await contains("teamContext", "Second innings");
+  await page.goto(demo + "?season=2019#teams");
+  assert.ok(await page.locator("#rangeCheck").isHidden());
+  await contains("teamContext", "2019");
+  await page.goto(demo + "?target=abc#teams");
+  assert.ok(await page.locator("#simError").isVisible());
+  assert.ok(await page.locator("#simulation").isHidden());
+  await page.goto(demo + "?seed=4294967296#teams");
+  assert.ok(await page.locator("#scenarioWarning").isVisible());
+  await contains("outcome", "2,250", "2,690", "60");
+  await page.goto(demo + "?first=Punjab+Kings&second=Punjab+Kings#teams");
+  assert.ok(await page.locator("#scenarioWarning").isVisible());
   await page.goto(demo + "#teams");
   await page.locator("#teamLab").waitFor();
   await contains("phasePlot", "9.35", "8.21", "9.63");
