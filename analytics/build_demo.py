@@ -10,6 +10,7 @@ import pandas as pd
 from analytics.feature_engineering import create_phase_feature
 from analytics.matchup_analysis import create_matchup_stats
 from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
+from analytics.team_profiles import export_profiles
 
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
@@ -17,6 +18,7 @@ PAGE = DOCS / "index.html"
 ARCHIVE = DOCS / "ipl-matchups.zip"
 DATA_TAG = '<script type="application/json" id="records">'
 STYLE_TAG = '<link rel="stylesheet" href="matchup.css">'
+TEAM_SCRIPTS = ("team-data.js", "simulator.js", "teams.js")
 
 
 def export_data(deliveries, matches):
@@ -49,8 +51,16 @@ def render(page, data):
     return f"{before}{DATA_TAG}\n{payload}\n</script>{tail}"
 
 
+def team_data(deliveries, matches):
+    payload = json.dumps(export_profiles(deliveries, matches), separators=(",", ":"), sort_keys=True)
+    return "const teamSeasons = " + payload.replace("<", "\\u003c") + ";\n"
+
+
 def standalone(page):
-    """Inline the site stylesheet, artwork and licensed fonts for offline use."""
+    """Inline scripts, stylesheet, artwork and licensed fonts for offline use."""
+    for name in TEAM_SCRIPTS:
+        script = (DOCS / name).read_text(encoding="utf-8")
+        page = page.replace(f'<script src="{name}"></script>', f"<script>\n{script}</script>")
     before, after = page.split(STYLE_TAG)
     css = (DOCS / "matchup.css").read_text(encoding="utf-8")
     assets = DOCS / "assets"
@@ -71,8 +81,21 @@ def standalone(page):
     return f"{before}<style>\n/*\n{licenses}\n*/\n{css}\n</style>{after}"
 
 
+def team_component():
+    """Share the dashboard, simulation engine and bundled data with Streamlit."""
+    page = PAGE.read_text(encoding="utf-8")
+    panel = page.split("<!-- Team dashboard -->")[1].split("<!-- End team dashboard -->")[0]
+    scripts = "".join(f'<script src="{name}"></script>' for name in TEAM_SCRIPTS)
+    return standalone(
+        f'<!doctype html><html lang="en"><head><meta charset="utf-8">{STYLE_TAG}</head>'
+        f'<body><main>{panel}</main>{scripts}</body></html>'
+    )
+
+
 def main():
-    data = export_data(load_data(), pd.read_csv(MATCH_PATH))
+    deliveries, matches = load_data(), pd.read_csv(MATCH_PATH)
+    data = export_data(deliveries, matches)
+    (DOCS / "team-data.js").write_bytes(team_data(deliveries, matches).encode("utf-8"))
     page = render(PAGE.read_text(encoding="utf-8"), data)
     offline = standalone(page)
     PAGE.write_bytes(page.encode("utf-8"))

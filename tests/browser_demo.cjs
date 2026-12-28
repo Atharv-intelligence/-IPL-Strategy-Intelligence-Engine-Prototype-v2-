@@ -30,7 +30,7 @@ async function check(browser, width, demo) {
   assert.equal(await page.locator("html").getAttribute("data-theme"), "sunset");
   assert.ok(await theme.evaluate(button => document.activeElement === button));
   await page.reload();
-  assert.equal(await page.locator('button[aria-pressed="true"]').textContent(), "Sunset");
+  assert.equal(await page.locator('#themes button[aria-pressed="true"]').textContent(), "Sunset");
   await theme.click();
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(".menu").isVisible(), false);
@@ -214,6 +214,90 @@ async function check(browser, width, demo) {
   await page.click("#reset");
   assert.equal(await page.locator("#season").inputValue(), "");
   assert.match(await text("context"), /183 matches/);
+
+  const contains = async (id, ...values) => {
+    const content = await text(id);
+    for (const value of values) assert.ok(content.includes(value), `Missing ${value} in ${id}: ${content}`);
+  };
+  const bengaluru = "Royal Challengers Bengaluru";
+  const punjab = "Punjab Kings";
+  await page.click("#teamView");
+  await page.locator("#teamLab").waitFor();
+  assert.equal(await page.locator("#playerLab").isVisible(), false);
+  assert.equal(await page.locator("#teamSeason").inputValue(), "2025");
+  assert.equal(await page.locator("#batFirst").inputValue(), bengaluru);
+  assert.equal(await page.locator("#chasing").inputValue(), punjab);
+  assert.equal(await page.locator(`#chasing option:enabled[value="${bengaluru}"]`).count(), 0);
+  await contains("phasePlot", "9.35", "8.21", "9.63");
+  await contains("planTitle", "16–20");
+  await contains("planDetail", "9.52", "8.66");
+  if (width < 960) {
+    await page.click('a[href="#simulator"]');
+    assert.ok(await page.locator("#simulator").isVisible());
+    await page.click('a[href="#teamSetup"]');
+  }
+  await page.click("#teamEvidence summary");
+  await contains("phaseTable", "449", "288", "345", "252");
+  await noOverflow();
+  await page.click("#inningsTwo");
+  await contains("phasePlot", "8.69", "8.19");
+  const runRates = await text("phasePlot");
+  await select("phaseMetric", "wickets");
+  assert.notEqual(await text("phasePlot"), runRates);
+  await select("phaseMetric", "dots");
+  assert.match(await text("phasePlot"), /%/);
+
+  // Changing the chart must not resample the match or reverse the batting order.
+  await contains("outcome", "2,250", "2,690", "60");
+  await contains("rangeSummary", "154", "187", "215");
+  await contains("sampleLegend", "175/7", "180/3");
+  await page.click("#overLog summary");
+  await contains("scoreTable", "175/7", "180/3");
+  await noOverflow();
+  await page.click("#targetChase");
+  const target = page.locator("#targetRuns");
+  assert.equal(await target.inputValue(), "191");
+  await contains("outcome", "2,462", "2,441", "97");
+  await contains("rangeSummary", "Target 181", "Target 191", "Target 201");
+  for (const invalid of ["", "0", "191.5", "401"]) {
+    await target.fill(invalid);
+    assert.equal(await page.locator("#simError").isVisible(), true);
+    assert.equal(await page.locator("#simulation").isVisible(), false);
+  }
+  await target.fill("180");
+  assert.equal(await page.locator("#simError").isVisible(), false);
+  assert.equal(await page.locator("#simulation").isVisible(), true);
+  await contains("outcome", "3,456");
+  await target.fill("200");
+  await contains("outcome", "1,658");
+  const initialSeed = await text("seedLabel");
+  await page.click("#rerun");
+  assert.notEqual(await text("seedLabel"), initialSeed);
+  await page.click("#swapTeams");
+  assert.equal(await page.locator("#batFirst").inputValue(), punjab);
+  assert.equal(await page.locator("#chasing").inputValue(), bengaluru);
+  await select("teamSeason", "2019");
+  assert.equal(await page.locator("#batFirst").inputValue(), "Kings XI Punjab");
+  assert.equal(await page.locator("#chasing").inputValue(), "Royal Challengers Bangalore");
+  await contains("teamContext", "2019");
+  await select("batFirst", "Mumbai Indians");
+  await select("chasing", "Chennai Super Kings");
+  await contains("simCaption", "CSK chasing 200 against MI");
+  await select("teamSeason", "2008");
+  assert.equal(await page.locator(`#batFirst option[value="${punjab}"]`).count(), 0);
+  assert.notEqual(await page.locator("#batFirst").inputValue(), await page.locator("#chasing").inputValue());
+  await noOverflow();
+  await page.click("#resetTeams");
+  assert.equal(await text("seedLabel"), initialSeed);
+  assert.equal(await target.isVisible(), false);
+  await contains("outcome", "2,250", "2,690", "60");
+  await page.click("#playerView");
+  await page.locator("#playerLab").waitFor();
+  assert.match(await text("insight"), /32\.08/);
+  await page.goto(demo + "#teams");
+  await page.locator("#teamLab").waitFor();
+  await contains("phasePlot", "9.35", "8.21", "9.63");
+  await noOverflow();
   assert.deepEqual(errors, []);
   await page.close();
   console.log("Passed offline at " + width + "px");

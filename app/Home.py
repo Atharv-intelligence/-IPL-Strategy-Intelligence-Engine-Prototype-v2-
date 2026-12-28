@@ -15,6 +15,7 @@ st.set_page_config(
 
 page = st.navigation([
     st.Page("pages/Recommendations.py", title="Matchup explorer", default=True),
+    st.Page("pages/Teams.py", title="Team tactics and simulator"),
     st.Page("pages/Analytics.py", title="League leaders"),
     st.Page("pages/Predictions.py", title="Model experiments"),
     st.Page("pages/About.py", title="Methodology"),

@@ -6,7 +6,9 @@ from zipfile import ZipFile
 
 import pandas as pd
 
-from analytics.build_demo import ARCHIVE, DATA_TAG, PAGE, export_data, render, standalone
+from analytics.build_demo import (
+    ARCHIVE, DATA_TAG, PAGE, export_data, render, standalone, team_component, team_data,
+)
 from analytics.preprocessing import MATCH_PATH, load_data
 from recommendation_engine.recommendations import compare_bowlers
 
@@ -37,6 +39,16 @@ class TestBrowserDemo(TestCase):
         for font in ("inter", "barlow"):
             license_path = PAGE.parent / "assets" / f"{font}-LICENSE.txt"
             self.assertIn(license_path.read_text(encoding="utf-8"), css)
+
+    def test_team_dashboard_shares_the_rebuilt_profiles_and_engine(self):
+        expected = team_data(self.deliveries, pd.read_csv(MATCH_PATH))
+        self.assertTrue(expected == (PAGE.parent / "team-data.js").read_text(encoding="utf-8"))
+        component = team_component()
+        self.assertIn('id="teamLab"', component)
+        self.assertNotIn('id="playerLab"', component)
+        self.assertNotIn('<script src=', component)
+        self.assertTrue(expected in component)
+        self.assertTrue((PAGE.parent / "simulator.js").read_text(encoding="utf-8") in component)
 
     def test_exported_records_reconcile_to_the_explorer(self):
         for batter, phase, innings in [

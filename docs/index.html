@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IPL Matchup Lab · Atharv Shinde</title>
-<meta name="description" content="Compare two bowlers against any IPL batter by phase, innings and venue. Explore 1,169 matches from 2008 to 2025 with Atharv Shinde.">
+<meta name="description" content="Compare IPL player matchups, explore team tactics and simulate a match or chase using 18 seasons of ball-by-ball data.">
 <link rel="stylesheet" href="matchup.css">
 </head>
 <body id="top">
@@ -20,7 +20,8 @@
         </g>
       </svg>Atharv Shinde</a>
     <nav aria-label="Explore">
-      <a href="#top" aria-current="page">Matchup Lab</a>
+      <a href="#players" id="playerNav" aria-current="page">Matchup Lab</a>
+      <a href="#teams" id="teamNav">Team tactics</a>
       <a href="#method" id="guide">Methodology</a>
       <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/case-study.md" target="_blank" rel="noopener">Case study <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
     </nav>
@@ -40,7 +41,7 @@
 <div class="hero">
   <div class="wrap">
     <p class="eyebrow"><i aria-hidden="true"></i>Indian Premier League <span id="years">2008–2025</span></p>
-    <h1>Matchup <em>Lab</em></h1>
+    <h1><span id="playerTitle">Matchup <em>Lab</em></span><span id="teamTitle" hidden>Team <em>Tactics</em></span></h1>
     <div class="coverage">
       <span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18M7 14h1m3 0h1m3 0h1M7 17h1m3 0h1"/></svg><b id="matches"></b> matches</span>
       <span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m14 6 4 4L8 21c-.6.6-1.4.6-2 0l-3-3c-.6-.6-.6-1.4 0-2L14 6ZM16 8l5-5"/><circle cx="18" cy="18" r="2.8"/></svg><b id="batters"></b> batters</span>
@@ -50,6 +51,11 @@
 </div>
 <main class="wrap">
   <noscript>Enable JavaScript in your browser to explore the matchups.</noscript>
+  <div class="view-switch" aria-label="Analysis view" role="group">
+    <a id="playerView" href="#players" aria-current="page">Player matchups</a>
+    <a id="teamView" href="#teams">Teams &amp; simulator</a>
+  </div>
+  <div id="playerLab">
   <section class="panel filters" aria-label="Match filters">
     <div class="grid">
       <label>Batter<select id="batter"></select></label>
@@ -152,6 +158,92 @@
     <p>Each matchup counts distinct matches. A bowler can feature in several phases of one game. Dismissals count wickets credited to the bowler against this batter. Run-outs are excluded. Wides can produce a stumping but do not count as balls faced. No-balls count for batting strike rate. A dash means no balls faced.</p>
     <p>Overs use fixed windows even in shortened games. Chasing means the second innings. Super Overs are excluded. Venue labels follow the original records. The 24-ball and five-match reminders are descriptive. A small number of wickets or matches can make a comparison unstable. Field settings, required rates and player availability are unknown.</p>
   </details>
+  </div>
+  <!-- Team dashboard -->
+  <section id="teamLab" aria-label="Team tactics and match simulator" hidden>
+    <div class="panel fixtures" id="teamSetup">
+      <label>IPL season<select id="teamSeason"></select></label>
+      <label>Batting first<select id="batFirst"></select></label>
+      <button id="swapTeams" type="button" aria-label="Swap batting order" title="Swap batting order">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>
+      </button>
+      <label>Chasing<select id="chasing"></select></label>
+      <button class="link" id="resetTeams" type="button">Reset</button>
+      <a class="jump" href="#simulator">Jump to simulator ↓</a>
+    </div>
+    <div class="team-grid">
+      <section class="panel phases">
+        <div class="line">
+          <h2>Phase breakdown</h2>
+          <select aria-label="Phase metric" id="phaseMetric">
+            <option value="runs">Runs per over</option>
+            <option value="wickets">Wickets per 100 balls</option>
+            <option value="dots">Dot balls %</option>
+          </select>
+        </div>
+        <div class="modes" role="group" aria-label="Batting innings">
+          <button id="inningsOne" aria-pressed="true"></button>
+          <button id="inningsTwo" aria-pressed="false"></button>
+        </div>
+        <p class="team-caption" id="teamContext"></p>
+        <div id="phasePlot"></div>
+        <div class="tactic">
+          <strong id="planTitle"></strong>
+          <p id="planDetail"></p>
+        </div>
+        <details id="teamEvidence">
+          <summary>Check the phase totals</summary>
+          <div class="scroll"><table id="phaseTable" aria-label="Season totals by phase and role"></table></div>
+          <p class="team-caption">Balls are legal deliveries. Team runs include extras. Wickets include run-outs. Dots are legal balls with no runs.</p>
+        </details>
+      </section>
+      <section class="panel simulator" id="simulator">
+        <div class="line">
+          <h2>Match simulator</h2>
+          <span class="trial-count">5,000 trials</span>
+        </div>
+        <div class="modes" role="group" aria-label="Simulation mode">
+          <button id="fullMatch" aria-pressed="true">Full match</button>
+          <button id="targetChase" aria-pressed="false">Set a target</button>
+        </div>
+        <div id="targetControls" hidden>
+          <label>Runs to win<input id="targetRuns" type="number" inputmode="numeric" required min="1" max="400" value="191" step="1"></label>
+          <span id="requiredRate"></span>
+        </div>
+        <p id="simError" role="alert" hidden>Enter a whole number from 1 to 400 runs to win.</p>
+        <div id="simulation">
+          <p class="team-caption" id="simCaption"></p>
+          <div id="outcome" aria-live="polite" aria-atomic="true"></div>
+          <div id="rangeSummary"></div>
+          <div class="line sample-heading">
+            <strong id="sampleTitle">One simulated match</strong>
+            <span id="sampleTarget"></span>
+          </div>
+          <div id="sampleLegend"></div>
+          <div id="scorePlot"></div>
+          <details id="overLog">
+            <summary>Over-by-over scorecard</summary>
+            <div class="scroll"><table id="scoreTable" aria-label="Cumulative scores after each over"></table></div>
+          </details>
+        </div>
+        <div class="line sim-controls">
+          <span id="seedLabel"></span>
+          <button id="rerun">Run again</button>
+        </div>
+        <p class="team-caption">These are simulation frequencies. Each trial samples historical deliveries without adjusting for today’s teams or match conditions.</p>
+        <a class="jump" href="#teamSetup">Change the teams ↑</a>
+      </section>
+    </div>
+    <details id="teamMethod" class="panel">
+      <summary>How the analysis and simulation work</summary>
+      <p>Each team’s record covers all opponents in the chosen season, innings and phase. The vertical marker shows the league rate. Runs per over use six legal balls. Wicket and dot rates use 100 legal balls. Super Overs are excluded. Shortened matches keep their recorded deliveries and the usual phase boundaries.</p>
+      <p>The phase to review has the highest average of the batting run rate and the opponent’s runs conceded per over, relative to that phase’s league rate. Both sides need at least three matches and 60 legal balls in a phase for this comparison. These are practical cutoffs for small samples.</p>
+      <p>Each simulated delivery samples runs, legality and wicket together. The batting and bowling records get equal weight after each is blended with 120 delivery events drawn proportionally from the season’s league record for that innings and phase. That smoothing weight is a modelling choice. Smaller samples rely more on the league.</p>
+      <p>Innings end at 120 legal balls, 10 wickets or a successful chase. Ties stand. The score range runs from the 10th to the 90th percentile. The chart shows the first trial. In chase mode the dashed line marks the target. Comparing targets reuses the same random draws. Run again changes the seed and Reset restores it.</p>
+      <p>The model assumes independent deliveries. It omits lineups, venues, weather, revised targets, free hits and changes of tactics under pressure. The season data includes the final. These scenarios cannot predict the outcome of a future match.</p>
+    </details>
+  </section>
+  <!-- End team dashboard -->
   <footer><span>Atharv Shinde · IPL Strategy Intelligence Engine V2</span>
     <span>2018–25 data from <a href="https://cricsheet.org/">Cricsheet</a> · <a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a></span>
     <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/case-study.md" target="_blank" rel="noopener">Read the case study ↗</a>
@@ -203,7 +295,7 @@ themes.addEventListener("keydown", event => {
 themes.addEventListener("focusout", event => {
   if (event.relatedTarget && !themes.contains(event.relatedTarget)) themes.open = false;
 });
-get("guide").addEventListener("click", () => { get("method").open = true; });
+get("guide").addEventListener("click", () => { get(get("guide").hash.slice(1)).open = true; });
 
 function options(id, values, selected, placeholder) {
   const select = get(id);
@@ -541,7 +633,7 @@ function example(batter) {
 options("batter", Object.keys(data.batters).sort());
 options("season", [...new Set(fixtures.map(row => row[1]))].sort().reverse(), null, "All seasons");
 options("venue", [...new Set(fixtures.map(row => row[2]))].sort(), null, "All venues");
-for (const select of document.querySelectorAll("select:not(#candidate):not(#omit)")) select.addEventListener("change", refresh);
+for (const select of document.querySelectorAll("#playerLab select:not(#candidate):not(#omit)")) select.addEventListener("change", refresh);
 get("candidate").addEventListener("change", () => { get("add").disabled = !get("candidate").value; });
 get("add").addEventListener("click", () => updateChoices([...available, get("candidate").value]));
 get("clear").addEventListener("click", () => updateChoices([]));
@@ -568,5 +660,8 @@ if (watson) {
   refresh();
 }
 </script>
+<script src="team-data.js"></script>
+<script src="simulator.js"></script>
+<script src="teams.js"></script>
 </body>
 </html>

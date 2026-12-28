@@ -466,3 +466,155 @@ footer span { margin-right: auto }
   select { padding-left: 6px; font-size: 12px }
   #reset { width: 27px }
 }
+
+/* Switch between player analysis and a team scenario without losing filters. */
+.view-switch {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.view-switch a, .modes button {
+  color: var(--muted);
+  font-weight: 620;
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 10px 20px;
+}
+.view-switch a:hover { color: var(--text) }
+.view-switch [aria-current] { color: var(--bg); background: var(--a) }
+.view-switch [aria-current]:hover { color: var(--bg) }
+#teamLab { font-variant-numeric: tabular-nums }
+#teamLab .jump { display: none }
+#teamSetup, #simulator { scroll-margin-top: 16px }
+.fixtures {
+  display: grid;
+  align-items: end;
+  grid-template-columns: 1fr 2.3fr auto 2.3fr auto;
+  gap: 16px;
+}
+#swapTeams { border-radius: 50%; padding: 0; width: 42px; color: var(--a) }
+#swapTeams .icon { width: 21px; height: 21px; stroke-width: 1.8 }
+#resetTeams { font-size: 13px; padding: 0 7px }
+.team-grid { display: grid; grid-template-columns: 1.07fr 1fr; align-items: start; gap: 20px; margin: 20px 0 }
+.team-grid > section { min-width: 0 }
+.team-grid h2 { font-size: 21px }
+.team-grid .line:first-child { min-height: 38px }
+#phaseMetric { min-height: 36px; margin: 0; width: auto; font-size: 12px }
+.team-caption, #seedLabel, #requiredRate, #sampleTarget, #teamMethod p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.modes {
+  display: flex;
+  padding: 4px;
+  border-radius: 12px;
+  margin: 15px 0 10px;
+  background: var(--bg);
+  gap: 4px;
+}
+.modes button { flex: 1; border: 0; background: none; padding: 7px; min-height: 35px }
+.modes button:hover, .modes [aria-pressed="true"] { background: var(--field); color: var(--text) }
+#inningsOne[aria-pressed="true"], .side-a { color: var(--a) }
+#inningsTwo[aria-pressed="true"], .side-b { color: var(--b) }
+.phase { padding: 15px 0; border-bottom: 1px solid var(--line) }
+.phase:last-child { border-bottom: none }
+.phase .line span { font-size: 12px; color: var(--muted); font-weight: 500 }
+.phase-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 97px 1fr 54px;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 550;
+  margin-top: 6px;
+}
+.phase-row strong { text-align: right; font-size: 14px }
+.rail { height: 7px; background: var(--line); border-radius: 8px; position: relative }
+.rail i { display: block; height: 100%; background: currentColor; border-radius: inherit }
+.rail b { position: absolute; top: -3px; height: 13px; width: 2px; background: var(--text); box-shadow: 0 0 0 1px var(--panel) }
+.tactic { border-left: 3px solid var(--a); border-radius: 0 10px 10px 0; padding: 14px 16px;
+  background: color-mix(in srgb, var(--a) 6%, transparent); margin: 6px 0 10px }
+.tactic p { margin-top: 5px; font-size: 13px; color: var(--muted) }
+#teamLab summary { width: 100%; min-height: 44px; justify-content: space-between; font-size: 13px }
+#teamLab details[open] .team-caption { margin-top: 10px }
+#teamLab td, #teamLab th { padding: 8px 6px; font-size: 12px }
+#teamMethod { padding-block: 6px }
+#teamMethod p { font-size: 14px; margin-bottom: 12px; max-width: 94ch }
+.trial-count { font-size: 12px; font-weight: 650; color: var(--a); padding: 4px 9px;
+  border-radius: 6px; background: color-mix(in srgb, var(--a) 10%, transparent) }
+#targetControls { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px }
+#targetRuns {
+  width: 79px;
+  background: var(--field);
+  border: 1px solid var(--rail);
+  border-radius: 7px;
+  min-height: 40px;
+  padding-left: 10px;
+  margin-left: 10px;
+  font-size: 15px;
+  color: var(--text);
+  cursor: text;
+}
+#simError { color: var(--warning); padding: 10px 0 }
+#outcome { margin: 18px auto }
+.shares, .split-bar, #rangeSummary, .thresholds, #sampleLegend { display: flex; justify-content: space-between }
+.shares > div { font-size: 12px; font-weight: 560 }
+.shares > div:last-child { text-align: right }
+.shares .tied { color: var(--muted); text-align: center }
+.shares strong { display: block; font-size: clamp(28px, 3vw, 42px); line-height: 1.2; letter-spacing: -.05em }
+.split-bar { height: 10px; border-radius: 5px; overflow: hidden; margin-top: 14px }
+.split-bar i { background: currentColor }
+.split-bar .tied { color: var(--rail) }
+#rangeSummary {
+  color: var(--muted);
+  background: var(--field);
+  padding: 13px 16px;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+#rangeSummary strong { color: var(--text); display: block; font-weight: 700; font-size: 19px }
+#rangeSummary > span:nth-child(2) { text-align: right }
+.thresholds { width: 100% }
+.sample-heading { margin-top: 20px }
+#sampleLegend { font-size: 12px; font-weight: 600; flex-wrap: wrap; gap: 6px; margin: 8px 0 }
+#scorePlot svg { width: 100%; display: block }
+#scorePlot text { font-size: 11px; fill: var(--muted) }
+#overLog { border-bottom: 1px solid var(--line); padding-bottom: 4px }
+.sim-controls { margin: 12px auto }
+#rerun { background: var(--a); color: var(--bg); font-size: 13px; border: 0 }
+#rerun:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 22%, transparent) }
+@media (max-width: 960px) {
+  #teamLab .jump { display: block; grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--a); padding: 8px 0 3px }
+  .team-grid { grid-template-columns: 1fr; gap: 14px; margin: 14px 0 }
+  .fixtures { gap: 9px }
+  .team-grid h2 { font-size: 19px }
+}
+@media (max-width: 720px) {
+  .fixtures { grid-template-columns: 1fr auto; padding-block: 14px; gap: 10px }
+  .fixtures label:nth-of-type(2), .fixtures label:nth-of-type(3) { grid-column: 1 }
+  #swapTeams { grid-column: 2; grid-row: 2 / span 2; align-self: center; justify-self: center }
+  #swapTeams .icon { transform: rotate(90deg) }
+  #resetTeams { grid-column: 2; grid-row: 1 }
+  .view-switch { width: 100%; display: flex; margin-bottom: 10px }
+  .view-switch a { flex: 1; padding: 10px 0; font-size: 12px; text-align: center }
+  .team-grid .panel { padding-block: 15px 10px }
+  .modes button { font-size: 12px; min-height: 40px }
+  .phase-row { grid-template-columns: 87px 1fr 46px; gap: 7px; font-size: 11px }
+  .phase-row strong { font-size: 12px }
+  .phase .line span, .team-caption, #requiredRate { font-size: 11px }
+  #phaseMetric { width: 100%; min-height: 40px }
+  .tactic { padding: 12px }
+  .tactic p, #teamMethod p { font-size: 12px }
+  .shares > div, #sampleLegend, #rangeSummary { font-size: 11px }
+  #rangeSummary { padding: 11px }
+  .shares strong { font-size: clamp(23px, 7.5vw, 30px) }
+  #targetControls label { flex: none }
+  #targetRuns { width: 66px; margin-left: 5px }
+}

@@ -2,13 +2,21 @@
 
 **Who would you bowl to Virat Kohli in the middle overs?** Compare how quickly a batter scored against different bowlers, how often each bowler dismissed them, and how much history sits behind each number.
 
-**[Open IPL Matchup Lab](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/)** · [Read the one-minute case study](docs/case-study.md) · [Download the offline demo](https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/raw/refs/heads/main/docs/ipl-matchups.zip)
+**[Player matchups](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/)** · **[Team tactics and match simulator](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#teams)** · [Case study](docs/case-study.md) · [Offline demo](https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/raw/refs/heads/main/docs/ipl-matchups.zip)
 
 The explorer covers **1,169 IPL matches from 2008 through 2025**, with 702 batters and 549 bowlers. [Open the 2025 season](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&minimum=20) to compare Kohli against PWH de Silva and YS Chahal in the middle overs. Both have 20 balls in this view. The usual 24-ball cutoff would hide both. Open the log to find Chahal’s 13 balls in the final.
 
 The browser demo needs no login. For offline use, unzip the download and open `ipl-matchups.html` with JavaScript enabled.
 
 ![In overs 7–15 Kohli scored at 104.48 against Jadeja and 136.56 against Mishra. His overall rate for these overs was 124.87.](docs/kohli-middle-overs.svg)
+
+## What could ten more runs change?
+
+[Open Team Tactics](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#teams) with Bengaluru batting first against Punjab in 2025. Compare scoring, wickets and dot balls by phase against the league. The final five overs stand out. Bengaluru scored 11.83 runs per over, but lost 9.52 wickets per 100 legal balls compared with the league’s 8.66. Both teams’ records cover all opponents.
+
+Select **Set a target**. With the default seed, Punjab reached 191 in **2,441 of 5,000** simulations. Raise the target to 201 and the same draws yield **1,578** successful chases. Switch to **Full match** to simulate both innings, swap the batting order or open the over-by-over scorecard. Each season from 2008 to 2025 has its own team list.
+
+The simulator samples historical deliveries and holds the scoring process fixed as the target changes. These scenarios cannot forecast a fixture. [Check the figures, assumptions and reproduction commands](docs/team-analysis.md).
 
 ## A decision you can check
 
@@ -44,7 +52,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app/Home.py
 ```
 
-On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The app reads both [bundled delivery files](data/raw/) directly. No database setup or model training is required.
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Player matchups read the [bundled delivery files](data/raw/) directly. Select **Team tactics and simulator** in the sidebar to run the same bundled dashboard as the public demo. No database setup or model training is required.
 
 1. The explorer opens on **V Kohli**, **Middle**, and a **24-ball minimum**. The two largest qualifying samples appear first.
 2. Change the batter, the phase, or either bowler. Switch to **Powerplay** to see how the available comparisons change.
@@ -82,6 +90,8 @@ I trained the models on 1,095 matches from 2008–2024 and held out **all 74 mat
 ## Rebuild the browser demo
 
 Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and bundles the stylesheet, stadium artwork and licensed fonts into one HTML file in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
+
+The same build regenerates `docs/team-data.js` from [team profiles](analytics/team_profiles.py) and embeds the [simulator](docs/simulator.js) and team controls in the ZIP. Run `node --test tests/simulator.cjs` for the simulation checks.
 
 Use the palette icon to switch between Floodlights, Sunset and Day match without changing the selected players. The browser remembers the theme when local storage is available. The page serves [Inter](docs/assets/inter-LICENSE.txt) and [Barlow Condensed](docs/assets/barlow-LICENSE.txt) locally from [Fontsource](https://fontsource.org/). The ZIP includes both font licenses.
 
