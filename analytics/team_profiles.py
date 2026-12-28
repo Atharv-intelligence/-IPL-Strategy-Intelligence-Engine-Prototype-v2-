@@ -1,0 +1,63 @@
+"""Team and league delivery distributions for the tactics view and simulator."""
+
+from analytics.feature_engineering import classify_phase, regulation_balls
+from analytics.preprocessing import with_match_context
+
+
+PHASES = ("Powerplay", "Middle", "Death")
+
+
+def _profile(matches, events):
+    # Keep runs, legality and wicket together. A wide can also bring a stumping.
+    return {
+        "matches": matches,
+        "balls": sum(legal * n for _, legal, _, n in events),
+        "runs": sum(runs * n for runs, _, _, n in events),
+        "wickets": sum(wicket * n for _, _, wicket, n in events),
+        "dots": sum(n for runs, legal, _, n in events if legal and not runs),
+        "events": events,
+    }
+
+
+def _empty_grid():
+    return [[_profile(0, []) for _ in PHASES] for _ in (1, 2)]
+
+
+def _fill(data, result, team_field=None, role=None):
+    keys = ["season", "inning", "phase"]
+    if team_field:
+        keys.append(team_field)
+    matches = data.groupby(keys)["match_id"].nunique()
+    event_fields = ["total_runs", "legal", "team_wicket"]
+    counts = data.groupby(keys + event_fields, sort=True).size().reset_index(name="count")
+    histogram = counts[event_fields + ["count"]].to_numpy(dtype=int)
+    for key, positions in counts.groupby(keys, sort=False).indices.items():
+        season, inning, phase, *team = key
+        season_data = result[str(season)]
+        grid = season_data["teams"][team[0]][role] if team_field else season_data["league"]
+        events = histogram[positions].tolist()
+        grid[inning - 1][PHASES.index(phase)] = _profile(int(matches[key]), events)
+
+
+def export_profiles(deliveries, matches):
+    """Group by season, innings and phase, preserving the season's team names."""
+    data = regulation_balls(with_match_context(deliveries, matches))
+    if not data["inning"].isin([1, 2]).all() or not data["over"].between(1, 20).all():
+        raise ValueError("Expected regulation innings 1–2 and overs 1–20.")
+    data["phase"] = data["over"].map(classify_phase)
+    # Include non-striker run-outs and retired out, even without a bowler credit.
+    data["team_wicket"] = data["player_dismissed"].notna() & ~data["dismissal_kind"].isin(
+        ["retired hurt", "retired not out"]
+    )
+
+    result = {}
+    for season, rows in data.groupby("season"):
+        names = sorted(set(rows["batting_team"]) | set(rows["bowling_team"]))
+        result[str(season)] = {
+            "league": _empty_grid(),
+            "teams": {name: {"bat": _empty_grid(), "bowl": _empty_grid()} for name in names},
+        }
+    _fill(data, result)
+    _fill(data, result, "batting_team", "bat")
+    _fill(data, result, "bowling_team", "bowl")
+    return result

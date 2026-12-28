@@ -1,0 +1,115 @@
+// Replay joint (team runs, legal delivery, team wicket) events from one IPL season.
+const IPLSimulator = (() => {
+  "use strict";
+  const PRIOR = 120;
+  const STREAM_SIZE = 1024;
+
+  // Give each innings its own block of deterministic draws. A quicker chase
+  // cannot shift the next trial's sequence when comparing two targets.
+  function uniform(seed, index) {
+    // Weyl sequence with the MurmurHash3 32-bit finalizer.
+    let x = seed + Math.imul(index + 1, 0x9e3779b9);
+    x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function sampler(batting, bowling, league) {
+    const count = rows => rows.reduce((sum, row) => sum + row[3], 0);
+    const total = count(league);
+    if (!total) throw new RangeError("Missing league deliveries for this innings and phase.");
+
+    // Each side gets half the weight after adding PRIOR delivery events
+    // distributed like the league. An empty team phase uses only the league.
+    const batWeight = 0.5 / (count(batting) + PRIOR);
+    const bowlWeight = 0.5 / (count(bowling) + PRIOR);
+    const events = [];
+    function add(rows, weight) {
+      for (const [runs, legal, wicket, n] of rows) {
+        events.push({runs, legal, wicket, mass: n * weight});
+      }
+    }
+    add(batting, batWeight);
+    add(bowling, bowlWeight);
+    add(league, PRIOR * (batWeight + bowlWeight) / total);
+
+    // Most common outcomes first for shorter searches in the simulation loop.
+    events.sort((a, b) => b.mass - a.mass);
+    let cumulative = 0;
+    for (const event of events) {
+      cumulative += event.mass;
+      event.limit = cumulative;
+    }
+    events[events.length - 1].limit = 1;
+    return draw => {
+      for (const event of events) if (draw < event.limit) return event;
+    };
+  }
+
+  function prepare(season, batter, bowler, inning) {
+    const bat = season.teams[batter].bat[inning];
+    const bowl = season.teams[bowler].bowl[inning];
+    return [0, 1, 2].map(phase => sampler(
+      bat[phase]?.events ?? [], bowl[phase]?.events ?? [],
+      season.league[inning]?.[phase]?.events ?? []
+    ));
+  }
+
+  function play(phases, target, seed, stream, record) {
+    let balls = 0, runs = 0, wickets = 0;
+    const overs = record ? [] : null;
+    const start = stream * STREAM_SIZE;
+    for (let i = 0; i < STREAM_SIZE; i++) {
+      const draw = uniform(seed, start + i);
+      const event = phases[balls < 36 ? 0 : balls < 90 ? 1 : 2](draw);
+      balls += event.legal;
+      runs += event.runs;
+      // Once the winning run scores, a later run-out cannot change the chase.
+      if (runs < target) wickets += event.wicket;
+      const done = balls === 120 || wickets === 10 || runs >= target;
+      if (record && (done || (event.legal && balls % 6 === 0))) {
+        overs.push({runs, wickets, balls});
+      }
+      if (done) return {runs, wickets, balls, overs};
+    }
+    throw new RangeError("Innings could not finish. Check the legal delivery counts.");
+  }
+
+  function simulate(season, first, second, {seed = 2025, trials = 5000, target = null} = {}) {
+    if (!season?.teams || first === second ||
+        !Object.hasOwn(season.teams, first) || !Object.hasOwn(season.teams, second)) {
+      throw new RangeError("Choose two different teams from this season.");
+    }
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+      throw new RangeError("Seed must be an unsigned 32-bit integer.");
+    }
+    if (!Number.isInteger(trials) || trials < 1 || trials > 50000) {
+      throw new RangeError("Choose between 1 and 50,000 whole trials.");
+    }
+    if (target !== null && (!Number.isSafeInteger(target) || target < 1)) {
+      throw new RangeError("Set a positive whole number of runs to win.");
+    }
+
+    const opening = target === null ? prepare(season, first, second, 0) : null;
+    const chasing = prepare(season, second, first, 1);
+    let firstWins = 0, secondWins = 0, ties = 0, sample;
+    const totals = [];
+    for (let trial = 0; trial < trials; trial++) {
+      const card = opening ? play(opening, Infinity, seed, trial * 2, trial === 0) : null;
+      if (card) totals.push(card.runs);
+      const goal = target ?? (card.runs + 1);
+      const chase = play(chasing, goal, seed, trial * 2 + 1, trial === 0);
+      if (chase.runs >= goal) secondWins++;
+      else if (chase.runs === goal - 1) ties++;
+      else firstWins++;
+      if (trial === 0) sample = [card, chase];
+    }
+    totals.sort((a, b) => a - b);
+    const scores = opening ? [10, 50, 90].map(p => totals[Math.ceil(trials * p / 100) - 1]) : null;
+    return {firstWins, secondWins, ties, scores, sample};
+  }
+
+  return {simulate};
+})();
+
+if (typeof module !== "undefined" && module.exports) module.exports = IPLSimulator;

@@ -1,0 +1,104 @@
+// Run with node --test tests/simulator.cjs. No browser or packages required.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {simulate} = require("../docs/simulator.js");
+
+const phases = events => [0, 1, 2].map(() => ({events}));
+function fixture(events = [[1, 1, 0, 1]]) {
+  // Empty team phases fall back to the corresponding league events.
+  const role = () => [phases([]), phases([])];
+  const team = () => ({bat: role(), bowl: role()});
+  return {teams: {A: team(), B: team()}, league: [phases(events), phases(events)]};
+}
+
+test("full match uses all three phase boundaries and stops a successful chase", () => {
+  const data = fixture([[2, 1, 0, 1]]);
+  data.league[0] = [1, 2, 3].map(runs => ({events: [[runs, 1, 0, 1]]}));
+  const result = simulate(data, "A", "B", {trials: 3});
+  const [first, second] = result.sample;
+  assert.deepEqual(result.scores, [234, 234, 234]);
+  assert.deepEqual(first.overs[5], {runs: 36, wickets: 0, balls: 36});
+  assert.deepEqual(first.overs[14], {runs: 144, wickets: 0, balls: 90});
+  assert.deepEqual(first.overs[19], {runs: 234, wickets: 0, balls: 120});
+  assert.deepEqual(second.overs.at(-1), {runs: 236, wickets: 0, balls: 118});
+  assert.equal(result.secondWins, 3);
+});
+
+test("the target is the winning score and a tie gets no Super Over", () => {
+  const data = fixture();
+  data.league[0] = []; // A fixed chase never samples the first innings.
+  for (const [target, outcome] of [[120, "secondWins"], [121, "ties"], [122, "firstWins"]]) {
+    const result = simulate(data, "A", "B", {target, trials: 5});
+    assert.equal(result[outcome], 5);
+    assert.equal(result.sample[0], null);
+    assert.equal(result.scores, null);
+    assert.equal(result.sample[1].balls, 120);
+    assert.equal(result.sample[1].overs.length, 20);
+  }
+  assert.equal(simulate(fixture(), "A", "B", {trials: 1}).ties, 1);
+});
+
+test("a joint extra and wicket does not consume a legal ball, and ten wickets end play", () => {
+  const data = fixture([[1, 0, 1, 1]]);
+  const {sample, ties} = simulate(data, "A", "B", {trials: 1});
+  const last = {runs: 10, wickets: 10, balls: 0};
+  assert.deepEqual(sample[0], {...last, overs: [last]});
+  assert.deepEqual(sample[1], sample[0]);
+  assert.equal(ties, 1);
+  const chase = simulate(data, "A", "B", {trials: 1, target: 1});
+  assert.deepEqual(chase.sample[1].overs, [{runs: 1, wickets: 0, balls: 0}]);
+});
+
+test("a winning wide just after a completed over has its own final snapshot", () => {
+  const data = fixture([[1, 1, 0, 1], [1, 0, 0, 1]]);
+  const result = simulate(data, "A", "B", {seed: 2, target: 9, trials: 1});
+  assert.deepEqual(result.sample[1].overs, [
+    {runs: 8, wickets: 0, balls: 6}, {runs: 9, wickets: 0, balls: 6},
+  ]);
+});
+
+test("batting and bowling receive equal weight after separate league smoothing", () => {
+  const data = fixture([[0, 1, 1, 100]]);
+  data.teams.B.bat[1] = phases([[1, 1, 1, 120]]);
+  data.teams.A.bowl[1] = phases([[1, 1, 1, 360]]);
+  // Every draw costs a wicket. A chase needs six scoring draws out of ten.
+  // P(run) = (120/240 + 360/480)/2. Compare with the exact binomial tail.
+  const trials = 10000;
+  function checkRate(p) {
+    const expected = [210, 120, 45, 10, 1].reduce(
+      (sum, ways, i) => sum + ways * p ** (6 + i) * (1 - p) ** (4 - i), 0
+    );
+    const result = simulate(data, "A", "B", {trials, target: 6});
+    assert.ok(Math.abs(result.secondWins / trials - expected) < 0.015);
+  }
+  checkRate(0.625);
+  data.teams.A.bowl[1] = phases([]);
+  checkRate(0.25);
+  assert.equal(simulate(data, "B", "A", {trials: 10, target: 1}).ties, 10);
+});
+
+test("a seed reproduces the sample and counts, with matched draws across targets", () => {
+  const data = fixture([[0, 1, 1, 5], [0, 1, 0, 25], [1, 1, 0, 48], [4, 1, 0, 22]]);
+  const result = simulate(data, "A", "B");
+  assert.equal(result.firstWins + result.secondWins + result.ties, 5000);
+  assert.deepEqual(simulate(data, "A", "B", {seed: 2025, trials: 5000}), result);
+  assert.deepEqual(simulate(data, "A", "B", {trials: 1}).sample, result.sample);
+  assert.notDeepEqual(simulate(data, "A", "B", {seed: 0, trials: 1}).sample, result.sample);
+  assert.ok(result.scores[0] < result.scores[1] && result.scores[1] < result.scores[2]);
+  const chase = target => simulate(data, "A", "B", {target, trials: 500});
+  const lower = chase(155), higher = chase(156);
+  assert.equal(lower.secondWins, higher.secondWins + higher.ties);
+});
+
+test("reject invalid teams, malformed options, missing league data and endless extras", () => {
+  const data = fixture();
+  for (const other of ["A", "C", "toString"]) {
+    assert.throws(() => simulate(data, "A", other), RangeError);
+  }
+  for (const options of [{seed: -1}, {seed: 2 ** 32}, {trials: 0}, {trials: 50001},
+                         {target: 0}, {target: 2.5}, {target: NaN}]) {
+    assert.throws(() => simulate(data, "A", "B", options), RangeError);
+  }
+  assert.throws(() => simulate(fixture([]), "A", "B"), /Missing league/);
+  assert.throws(() => simulate(fixture([[1, 0, 0, 1]]), "A", "B"), /could not finish/);
+});
