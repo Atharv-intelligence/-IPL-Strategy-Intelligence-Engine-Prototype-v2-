@@ -1,0 +1,56 @@
+match_id,date,first,second,target,result,end_runs,end_wickets,end_balls,runs,wickets,prior,prior_wins,team_wins,league_wins,trials
+1473450,2025-04-01,Lucknow Super Giants,Punjab Kings,172,second,177,2,98,155,2,12,7,5000,5000,5000
+1473451,2025-04-02,Royal Challengers Bengaluru,Gujarat Titans,170,second,170,2,107,134,2,13,8,4918,4934,5000
+1473452,2025-04-03,Kolkata Knight Riders,Sunrisers Hyderabad,201,first,120,10,100,114,7,14,9,70,68,5000
+1473453,2025-04-04,Lucknow Super Giants,Mumbai Indians,204,first,191,5,120,143,3,15,9,2126,2081,5000
+1473454,2025-04-05,Delhi Capitals,Chennai Super Kings,184,first,158,5,120,106,5,16,9,169,218,5000
+1473455,2025-04-05,Rajasthan Royals,Punjab Kings,206,first,155,9,120,131,5,16,9,443,354,5000
+1473457,2025-04-06,Sunrisers Hyderabad,Gujarat Titans,153,second,153,3,100,130,3,18,9,5000,4995,5000
+1473458,2025-04-07,Royal Challengers Bengaluru,Mumbai Indians,222,first,209,9,120,157,4,19,10,694,910,5000
+1473456,2025-04-08,Lucknow Super Giants,Kolkata Knight Riders,239,first,234,7,120,173,5,20,10,1085,787,5000
+1473459,2025-04-08,Punjab Kings,Chennai Super Kings,220,first,201,5,120,145,2,20,10,195,176,5000
+1473460,2025-04-09,Gujarat Titans,Rajasthan Royals,218,first,159,10,116,139,6,22,10,123,97,5000
+1473461,2025-04-10,Royal Challengers Bengaluru,Delhi Capitals,164,second,169,4,107,121,4,23,10,4324,4180,5000
+1473463,2025-04-12,Gujarat Titans,Lucknow Super Giants,181,second,186,4,117,154,2,25,12,4981,4990,5000
+1473464,2025-04-12,Punjab Kings,Sunrisers Hyderabad,246,second,247,2,111,205,1,25,12,4425,4489,5000
+1473465,2025-04-13,Rajasthan Royals,Royal Challengers Bengaluru,174,second,175,1,105,146,1,27,14,4984,4977,5000
+1473466,2025-04-13,Mumbai Indians,Delhi Capitals,206,first,193,10,114,158,5,27,14,3828,3443,5000
+1473467,2025-04-14,Lucknow Super Giants,Chennai Super Kings,167,second,168,5,117,111,5,29,15,2171,1962,5000
+1473468,2025-04-15,Punjab Kings,Kolkata Knight Riders,112,first,95,10,91,95,9,30,16,2548,2440,5000
+1473469,2025-04-16,Delhi Capitals,Rajasthan Royals,189,tie,188,4,120,132,2,31,16,1766,1949,5000
+1473470,2025-04-17,Sunrisers Hyderabad,Mumbai Indians,163,second,166,6,109,137,4,32,16,4989,4975,5000
+1473472,2025-04-19,Delhi Capitals,Gujarat Titans,204,second,204,3,116,158,2,33,17,4060,3871,5000
+1473473,2025-04-19,Lucknow Super Giants,Rajasthan Royals,181,first,178,5,120,135,2,33,17,4040,3871,5000
+1473474,2025-04-20,Punjab Kings,Royal Challengers Bengaluru,158,second,159,3,113,122,2,35,18,4857,4782,5000
+1473475,2025-04-20,Chennai Super Kings,Mumbai Indians,177,second,177,1,94,157,1,35,18,4999,4999,5000
+1473476,2025-04-21,Gujarat Titans,Kolkata Knight Riders,199,first,159,8,120,114,4,37,20,4,17,5000
+1473477,2025-04-22,Lucknow Super Giants,Delhi Capitals,160,second,161,2,107,127,2,38,20,4964,4897,5000
+1473478,2025-04-23,Sunrisers Hyderabad,Mumbai Indians,144,second,146,3,94,137,3,39,21,5000,5000,5000
+1473479,2025-04-24,Royal Challengers Bengaluru,Rajasthan Royals,206,first,194,9,120,148,4,40,22,1709,1712,5000
+1473480,2025-04-25,Chennai Super Kings,Sunrisers Hyderabad,155,second,155,5,112,114,5,41,22,4319,4300,5000
+1473482,2025-04-27,Mumbai Indians,Lucknow Super Giants,216,first,161,10,120,140,5,42,23,59,119,5000
+1473483,2025-04-27,Delhi Capitals,Royal Challengers Bengaluru,163,second,165,4,111,114,3,42,23,3421,3312,5000
+1473484,2025-04-28,Gujarat Titans,Rajasthan Royals,210,second,212,2,95,199,2,44,24,5000,5000,5000
+1473485,2025-04-29,Kolkata Knight Riders,Delhi Capitals,205,first,190,9,120,146,5,45,25,1642,1401,5000
+1473486,2025-04-30,Chennai Super Kings,Punjab Kings,191,second,194,6,118,139,3,46,25,2553,2604,5000
+1473487,2025-05-01,Mumbai Indians,Rajasthan Royals,218,first,117,10,97,113,9,47,26,0,0,5000
+1473488,2025-05-02,Gujarat Titans,Sunrisers Hyderabad,225,first,186,6,120,139,3,48,26,2,9,5000
+1473489,2025-05-03,Royal Challengers Bengaluru,Chennai Super Kings,214,first,211,5,120,160,2,49,26,2431,2210,5000
+1473490,2025-05-04,Kolkata Knight Riders,Rajasthan Royals,207,first,205,8,120,155,5,50,26,1993,2462,5000
+1473491,2025-05-04,Punjab Kings,Lucknow Super Giants,237,first,199,7,120,143,5,50,26,0,0,5000
+1473494,2025-05-07,Kolkata Knight Riders,Chennai Super Kings,180,second,183,8,118,140,6,52,26,3811,3961,5000
+1473497,2025-05-18,Punjab Kings,Rajasthan Royals,220,first,209,7,120,154,4,53,27,459,563,5000
+1473498,2025-05-18,Delhi Capitals,Gujarat Titans,200,second,205,0,114,154,0,53,27,4103,3627,5000
+1473499,2025-05-19,Lucknow Super Giants,Sunrisers Hyderabad,206,second,206,4,110,171,3,55,28,4863,4793,5000
+1473500,2025-05-20,Chennai Super Kings,Rajasthan Royals,188,second,188,4,103,150,3,56,29,4715,4595,5000
+1473501,2025-05-21,Mumbai Indians,Delhi Capitals,181,first,121,10,110,105,7,57,30,44,88,5000
+1473502,2025-05-22,Lucknow Super Giants,Gujarat Titans,236,first,202,9,120,165,3,58,30,444,251,5000
+1473503,2025-05-23,Sunrisers Hyderabad,Royal Challengers Bengaluru,232,first,189,10,119,167,3,59,30,1131,616,5000
+1485779,2025-05-24,Punjab Kings,Delhi Capitals,207,second,208,4,117,155,4,60,30,2662,2362,5000
+1473504,2025-05-25,Chennai Super Kings,Gujarat Titans,231,first,147,10,111,125,7,61,31,0,0,5000
+1473505,2025-05-25,Sunrisers Hyderabad,Kolkata Knight Riders,279,first,168,10,112,130,7,61,31,0,0,5000
+1473506,2025-05-26,Mumbai Indians,Punjab Kings,185,second,187,3,111,146,2,63,31,3779,4426,5000
+1473507,2025-05-27,Lucknow Super Giants,Royal Challengers Bengaluru,228,second,230,4,112,177,4,64,32,2730,2516,5000
+1473509,2025-05-30,Mumbai Indians,Gujarat Titans,229,first,208,6,120,161,3,66,34,161,369,5000
+1473510,2025-06-01,Mumbai Indians,Punjab Kings,204,second,207,5,114,147,3,67,34,856,1542,5000
+1473511,2025-06-03,Royal Challengers Bengaluru,Punjab Kings,191,first,184,7,120,119,4,68,35,290,188,5000

@@ -285,6 +285,50 @@
     };
   }
 
+  // These results always use earlier dates in 2025, independent of the
+  // editable full-season scenario. Give each real match equal weight.
+  function showReplay(rows) {
+    if (!rows?.length || !el("chaseCheck")) return;
+    const matches = el("replayMatch");
+    const loss = (r, p) => (p - Number(r.result === "second")) ** 2;
+    const team = r => loss(r, r.team_wins / r.trials);
+    const league = r => loss(r, r.league_wins / r.trials);
+    const mean = fn => rows.reduce((sum, r) => sum + fn(r), 0) / rows.length;
+    const scores = {
+      teamScore: mean(team), leagueScore: mean(league),
+      priorScore: mean(r => loss(r, r.prior_wins / r.prior)),
+    };
+    for (const [id, score] of Object.entries(scores)) {
+      el(id).textContent = score.toFixed(4);
+      el(id).parentElement.toggleAttribute("data-best", score === Math.min(...Object.values(scores)));
+    }
+    const gap = scores.teamScore - scores.leagueScore;
+    const verdict = gap > 0 ? "League only scored better." : gap < 0 ? "Adding team history scored better." : "Both simulations scored equally.";
+    const hits = rows.filter(r => r.result === "second").length;
+    el("replayCount").textContent = `2025 · ${rows.length} chases`;
+    el("replaySummary").textContent = `${verdict} Teams reached ${hits} of ${rows.length} targets. Both simulations used the real score after 15 overs and records from earlier dates. One season gives limited evidence.`;
+    const difference = r => team(r) - league(r);
+    const largest = rows.reduce((a, b) => Math.abs(difference(a)) >= Math.abs(difference(b)) ? a : b);
+    const date = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", timeZone: "UTC"});
+    matches.replaceChildren(...rows.map(r => new Option(
+      `${date.format(new Date(r.date))} · ${code(r.second)} chasing vs ${code(r.first)}`, r.match_id
+    )));
+    matches.value = String(largest.match_id);
+    const signed = n => (n > 0 ? "+" : "") + n.toFixed(4);
+    function inspect() {
+      const r = rows[matches.selectedIndex];
+      const result = {first: "Target missed", second: "Target reached", tie: "Regulation tie"}[r.result];
+      const pct = n => (100 * n / r.trials).toFixed(2) + "%";
+      el("replayState").textContent = `${r.second} ${r.runs}/${r.wickets} chasing ${r.target} against ${r.first}. ${result} at ${r.end_runs}/${r.end_wickets} in ${overs(r.end_balls)} overs.`;
+      el("replayRates").textContent = `Target reached in ${pct(r.team_wins)} of team trials and ${pct(r.league_wins)} of league trials (${r.trials.toLocaleString("en-GB")} each). Earlier chases won · ${r.prior_wins} of ${r.prior}.`;
+      const without = (gap * rows.length - difference(r)) / (rows.length - 1);
+      el("replayImpact").textContent = `Team minus league error · ${signed(gap)} overall, ${signed(without)} with this result left out.`;
+    }
+    matches.onchange = inspect;
+    inspect();
+    el("chaseCheck").hidden = false;
+  }
+
   function run() {
     clearShare();
     const {start, error} = readChase();
@@ -293,6 +337,7 @@
     el("simError").hidden = valid;
     el("simulation").hidden = !valid;
     el("rangeCheck").hidden = fixed || year.value !== "2025";
+    if (el("reviewChases")) el("reviewChases").hidden = !fixed || el("chaseCheck").hidden;
     copy.disabled = el("rerun").disabled = !valid;
     el("freshChase").hidden = !fixed || (valid && !start);
     el("requiredRate").textContent = "";
@@ -440,9 +485,11 @@
   // Streamlit includes the dashboard by itself. The public and offline pages
   // retain both views so switching modes preserves each set of selections.
   function showView() {
-    const teams = !el("playerLab") || ["#teams", "#teamMethod", "#simulator", "#teamSetup", "#bowling"].includes(location.hash);
+    const sections = ["#simulator", "#bowling", "#chaseCheck"];
+    const teams = !el("playerLab") || ["#teams", "#teamMethod", "#teamSetup", ...sections].includes(location.hash);
     el("teamLab").hidden = !teams;
     if (teams && !year.options.length) {
+      showReplay(teamSeasons["2025"].chaseReplay);
       restore(new URLSearchParams(location.search));
     }
     if (!el("playerLab")) return;
@@ -454,7 +501,7 @@
     }
     el("guide").href = teams ? "#teamMethod" : "#method";
     if (location.hash === "#teamMethod") el("teamMethod").open = true;
-    if (["#simulator", "#bowling"].includes(location.hash)) el(location.hash.slice(1)).scrollIntoView();
+    if (sections.includes(location.hash)) el(location.hash.slice(1))?.scrollIntoView();
   }
   // In Streamlit's srcdoc iframe, fragment links otherwise load the host app
   // inside itself. Keep focus and the current simulation in this dashboard.

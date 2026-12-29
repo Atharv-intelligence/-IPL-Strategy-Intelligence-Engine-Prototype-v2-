@@ -53,6 +53,33 @@ def delivery_rows(match_id, match):
                 ]
 
 
+def chase_target(match_id, match):
+    """Capture the 2025 regulation target and outcome in batting order."""
+    innings = match["innings"]
+    outcome = match["info"]["outcome"]
+    result = outcome.get("result")
+    method = outcome.get("method", "")
+    if method not in ("", "D/L"):
+        raise ValueError(f"Unexpected result method in {match_id}: {method}")
+    if len(innings) == 1 and result == "no result" and "winner" not in outcome:
+        return match_id, None, None, method, result
+    if len(innings) < 2 or innings[1].get("super_over"):
+        raise ValueError(f"Missing regulation chase in {match_id}")
+
+    target = innings[1].get("target", {})
+    runs, overs = target.get("runs"), target.get("overs")
+    if type(runs) is not int or runs < 1 or type(overs) is not int or not 1 <= overs <= 20:
+        raise ValueError(f"Unexpected 2025 chase target in {match_id}: {target}")
+    first, second = innings[0]["team"], innings[1]["team"]
+    if first == second or {first, second} != set(match["info"]["teams"]):
+        raise ValueError(f"Unexpected batting order in {match_id}")
+    if result is None and outcome.get("winner") in (first, second):
+        result = "first" if outcome["winner"] == first else "second"
+    elif result not in ("tie", "no result") or "winner" in outcome:
+        raise ValueError(f"Unexpected outcome in {match_id}: {outcome}")
+    return match_id, runs, overs, method, result
+
+
 def build(archive, raw=RAW):
     index = raw / "match_index.csv"
     with index.open(encoding="utf-8", newline="") as stream:
@@ -67,7 +94,7 @@ def build(archive, raw=RAW):
     writer = csv.writer(output, lineterminator="\n")
     with (raw / "deliveries (2).csv").open(encoding="utf-8") as stream:
         writer.writerow(next(csv.reader(stream)))
-    fixtures = []
+    fixtures, targets = [], []
     with ZipFile(archive) as source:
         for filename in sorted(source.namelist()):
             if not filename.endswith(".json"):
@@ -87,6 +114,8 @@ def build(archive, raw=RAW):
             ids.add(match_id)
             writer.writerows(deliveries)
             fixtures.append([match_id, day.year, day.isoformat(), *info["teams"], info["venue"]])
+            if day.year == 2025:
+                targets.append(chase_target(match_id, match))
     totals = Counter(row[1] for row in fixtures)
     if totals != EXPECTED:
         raise ValueError(f"Review IPL season coverage before updating files: {totals}")
@@ -99,6 +128,10 @@ def build(archive, raw=RAW):
         writer.writerow(header)
         writer.writerows(original)
         writer.writerows(sorted(fixtures, key=lambda row: (row[2], row[0])))
+    with (raw / "chase_targets_2025.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["match_id", "target_runs", "target_overs", "method", "result"])
+        writer.writerows(sorted(targets))
     print(f"Added {len(fixtures)} IPL fixtures, {len(ids)} total.")
 
 

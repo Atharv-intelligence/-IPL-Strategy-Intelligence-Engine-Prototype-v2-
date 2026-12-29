@@ -72,6 +72,9 @@ def final_chase(deliveries, matches):
 def team_data(deliveries, matches):
     profiles = export_profiles(deliveries, matches)
     profiles["2025"]["finalChase"] = final_chase(deliveries, matches)
+    # The offline app reads the same held-out results as the public CSV.
+    # Updating the simulations is a separate Node-assisted step.
+    profiles["2025"]["chaseReplay"] = pd.read_csv(DOCS / "chase-replay.csv").to_dict("records")
     payload = json.dumps(profiles, separators=(",", ":"), sort_keys=True)
     return "const teamSeasons = " + payload.replace("<", "\\u003c") + ";\n"
 

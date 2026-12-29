@@ -547,7 +547,16 @@ footer span { margin-right: auto }
 #reviewBowlers:hover, #reviewDefence:hover { text-decoration: underline }
 #nextOver { margin-top: 12px }
 #reviewDefence { padding-top: 3px }
-#bowling { margin-bottom: 20px; scroll-margin-top: 16px }
+#bowling, #chaseCheck { margin-bottom: 20px; scroll-margin-top: 16px }
+#reviewChases, #chaseCheck a { display: inline-block; font-size: 13px; color: var(--a); padding: 10px 0 }
+#replaySummary { margin: 12px 0 4px; font-size: 15px }
+#replayScores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 }
+#replayScores div { border-radius: 10px; background: var(--field); padding: 12px 16px; font-size: 13px; color: var(--muted) }
+#replayScores strong { display: block; color: var(--text); font-size: 22px }
+#replayScores [data-best] strong { color: var(--a) }
+.replay-detail { display: grid; grid-template-columns: 260px 1fr; gap: 20px; font-size: 14px; margin: 18px 0 12px }
+.replay-detail p { margin-top: 5px }
+#replayImpact { color: var(--a); font-weight: 620 }
 #bowlingPhase { width: auto; margin: 0; font-size: 13px }
 #bowling .modes { max-width: 420px }
 #bowlFirst[aria-pressed="true"] { color: var(--b) }
@@ -654,6 +663,12 @@ footer span { margin-right: auto }
   .phase .line span, .team-caption, #requiredRate { font-size: 11px }
   #phaseMetric { width: 100%; min-height: 40px }
   #bowlingPhase { width: 100% }
+  #replayScores, .replay-detail { grid-template-columns: 1fr; gap: 8px }
+  #replayScores div { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; gap: 8px }
+  #replayScores strong { font-size: 18px }
+  #chaseCheck .line { gap: 2px 12px }
+  #chaseCheck h2 { font-size: 19px; margin-bottom: 6px }
+  #chaseCheck a { padding-block: 7px }
   #bowlingLeaders { grid-template-columns: 1fr; gap: 8px; margin: 12px 0 }
   #bowlingLeaders div { padding: 10px 12px }
   #bowlingLeaders strong { font-size: 17px }

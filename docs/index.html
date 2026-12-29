@@ -233,6 +233,7 @@
             <a id="reviewDefence" href="#bowling"></a>
           </div>
           <p class="team-caption" id="rangeCheck" hidden>In a 2025 replay using only earlier dates, the middle 80% range contained 40 of 61 actual first-innings totals.</p>
+          <a id="reviewChases" href="#chaseCheck" hidden>How did the simulator do in real 2025 chases? ↓</a>
           <div class="line sample-heading">
             <strong id="sampleTitle">One simulated match</strong>
             <span id="sampleTarget"></span>
@@ -295,6 +296,35 @@
       <p id="bowlingStatus" role="status"></p>
       <input id="bowlingUrl" aria-label="Bowling comparison link" type="text" readonly hidden>
     </section>
+    <section class="panel" id="chaseCheck" aria-labelledby="checkTitle" hidden>
+      <div class="line">
+        <h2 id="checkTitle">Did team history help after 15 overs?</h2>
+        <span class="trial-count" id="replayCount"></span>
+      </div>
+      <p id="replaySummary"></p>
+      <p class="team-caption">Brier score measures the average squared error in the chance of reaching the target. Lower is better. A tie counts as a missed target.</p>
+      <div id="replayScores">
+        <div>Team + league<strong id="teamScore"></strong></div>
+        <div>League only<strong id="leagueScore"></strong></div>
+        <div>Earlier chase win rate<strong id="priorScore"></strong></div>
+      </div>
+      <div class="replay-detail">
+        <label>Inspect a chase
+          <select id="replayMatch"></select>
+        </label>
+        <div aria-live="polite" aria-atomic="true">
+          <strong id="replayState"></strong>
+          <p id="replayRates"></p>
+          <p id="replayImpact"></p>
+        </div>
+      </div>
+      <p class="team-caption">The first selection shows the largest difference in error. Leaving out a result changes only the average. Later simulations stay fixed. The simulator above uses a full season, including the final.</p>
+      <div class="line">
+        <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#testing-the-last-five-overs" target="_blank" rel="noopener">How the test works ↗</a>
+        <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/chase-replay.csv" target="_blank" rel="noopener">Match results and trial counts ↗</a>
+        <a href="#simulator">Back to simulator ↑</a>
+      </div>
+    </section>
     <details id="teamMethod" class="panel">
       <summary>How the analysis and simulation work</summary>
       <p>Each team’s record covers all opponents in the chosen season, innings and phase. The vertical marker shows the league rate. Runs per over use six legal balls. Wicket and dot rates use 100 legal balls. Super Overs are excluded. Shortened matches keep their recorded deliveries and the usual phase boundaries.</p>
@@ -303,7 +333,7 @@
       <p>Innings end at 120 legal balls, 10 wickets or a successful chase. Ties stand. The score range runs from the 10th to the 90th percentile. The chart shows the first trial. In chase mode the dashed line marks the target. Comparing targets reuses the same random draws. Run again changes the seed and Reset restores it.</p>
       <p>To resume a chase, enter the score, wickets lost and completed overs. Only balls still to come are simulated. Wickets lost reduce how many more wickets the team can afford. The scoring rates for a phase stay the same regardless of wickets in hand. Target comparisons skip scores the side has already reached.</p>
       <p>The model assumes independent deliveries. It omits lineups, venues, weather, revised targets, free hits and changes of tactics under pressure. The season data includes the final. These scenarios cannot predict the outcome of a future match.</p>
-      <p>In a separate replay of 61 matches in 2025, the simulated first-innings median missed by 29.28 runs on average. Using the median of earlier totals missed by 28.56. Both used only completed first innings from earlier dates in that season. This check does not evaluate win shares. <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#how-well-did-the-score-ranges-hold-up" target="_blank" rel="noopener">See the replay and tests ↗</a></p>
+      <p>In a separate replay of 61 matches in 2025, the simulated first-innings median missed by 29.28 runs on average. Using the median of earlier totals missed by 28.56. Both used only completed first innings from earlier dates in that season. This test covers first-innings scores only. <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#how-well-did-the-score-ranges-hold-up" target="_blank" rel="noopener">See the replay and tests ↗</a></p>
     </details>
   </section>
   <!-- End team dashboard -->

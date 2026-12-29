@@ -54,9 +54,36 @@ The real chase added 65 runs for three wickets and ended at **184/7**, six runs 
 | Target 191 | 72 | 354 (7.1%) | 73 |
 | Target 201 | 82 | 53 (1.1%) | 18 |
 
-The three targets use the same draws with seed 2025. Each trial starts at the supplied score. The overs already played are fixed. The first trial for 191 ends at 180/8. The simulation samples the full season, including the final, so **7.1% describes simulated finishes only**. The actual line serves as a reference. To evaluate forecasts on unseen dates, see the separate first-innings test below.
+The three targets use the same draws with seed 2025. Each trial starts at the supplied score. The overs already played are fixed. The first trial for 191 ends at 180/8. The simulation samples the full season, including the final, so **7.1% describes simulated finishes only**. The tests below use only records available before each match date.
 
 For a different situation, select **Chase a target** and enter the winning score, current runs, wickets lost and overs played. In cricket notation 15.2 means 92 legal balls, leaving 28. Shared links store the legal ball count. **Start at 0/0** clears the starting score, wickets and overs while keeping the target. A tenth wicket, the 120th legal ball or reaching the target ends play. Fewer wickets in hand can shorten a trial, but the model keeps the same delivery distribution within a phase. It cannot estimate a specific bowler’s impact.
+
+## Testing the last five overs
+
+[Inspect all 55 chases](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#chaseCheck) or [read the per-match results](chase-replay.csv). The league-only simulator had the lowest average error. Much of its advantage came from one match.
+
+| Estimate of reaching the target after 15 overs | Mean Brier score ↓ |
+| --- | ---: |
+| League deliveries only | 0.0789 |
+| Team deliveries blended with the league | 0.0833 |
+| Share of earlier standard chases won, ignoring the score | 0.2600 |
+
+**What counted?** Of the 74 fixtures in 2025, three ended without a result, one had 14 overs per side and one had a revised target. The [recorded targets and methods](../data/README.md#2025-chase-targets) identify these exclusions. Of the 69 standard games, 11 lacked ten earlier matches and three more chases had finished by over 15. That left 55 active chases on 45 dates. Teams reached 26 targets. The regulation tie in match 1473469 counts as a miss because Rajasthan finished on 188 chasing 189. Super Overs are excluded.
+
+**What did the simulator know?** Both versions started from the actual target, score and wickets after 90 legal balls. Each ran 5,000 trials with seed 2025 using only standard matches from earlier dates that season. Both matches of a doubleheader share the same history. Early finishes still contribute to later profiles. The team version uses the dashboard’s smoothing. The league version uses the same engine with team samples empty. The third estimate uses only the earlier success rate, including early finishes.
+
+**How is error measured?** For each match, square the difference between the estimated chance (0 to 1) and the outcome (1 if the target was reached, otherwise 0). Average those errors with equal weight per match. Lower is better. The team version came closer in 26 matches, the league in 21, and eight were equal. A large miss can outweigh many small gains.
+
+On **1 June**, Punjab needed 57 off 30 against Mumbai and finished on 207/5 chasing 204. The team model reached the target in 856 trials (17.12%) and the league model in 1,542 (30.84%). Leaving that match out of the average reduces the team-minus-league gap from **0.0044 to 0.0006**. This sensitivity check keeps all other estimates fixed, including later matches. One season provides limited evidence for choosing between models.
+
+For the **3 June final**, the 68 earlier fixtures produced 290 successful team trials (5.80%) and 188 league trials (3.76%) from 119/4. The full-season example above also uses the final itself and the recorded deliveries from interrupted games, which explains the different numbers.
+
+Run the [replay](../analytics/chase_backtest.py) with Python and Node.js 18 or newer. The [tests](../tests/test_chase_backtest.py) reconcile earlier runs, legal balls and wickets for each date and check every saved trial count. To refresh the browser and offline versions after a model or data change, run these commands from the repository root.
+
+```bash
+python -m analytics.chase_backtest --export
+python -m analytics.build_demo
+```
 
 ## How well did the score ranges hold up?
 

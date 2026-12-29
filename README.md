@@ -22,6 +22,8 @@ Choose **Copy scenario link** to reopen the same teams, batting order, season, t
 
 The simulator samples historical deliveries and holds the scoring process fixed as the target changes. In a [replay of 61 matches using only earlier dates](docs/team-analysis.md#how-well-did-the-score-ranges-hold-up), the simple historical median estimated first-innings scores slightly better. The simulation helps compare scenarios. Its win shares have no demonstrated predictive calibration.
 
+[Did team history help after 15 overs?](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#chaseCheck) Across **55 chases in 2025**, the league-only simulator had a lower Brier score than the team model (0.0789 vs 0.0833). Leave out Punjab’s chase against Mumbai on 1 June and the gap falls from 0.0044 to 0.0006. Inspect any result or [reproduce the test](docs/team-analysis.md#testing-the-last-five-overs).
+
 ## Who could bowl the last five overs?
 
 [Compare Bengaluru’s 2025 death bowlers when defending](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death#bowling). Among bowlers with at least 24 legal balls across three or more matches, **Yash Dayal** had the lowest economy (10.97) and **JR Hazlewood** took the most wickets per 100 balls (10.64). Each bowled in five matches. These records cover all opponents.
@@ -98,6 +100,8 @@ I trained the models on 1,095 matches from 2008–2024 and held out **all 74 mat
 [See the held-out results and reproduction commands](docs/evaluation.md) · [Inspect the season split](models/evaluation.py) · [Check the leakage tests](tests/test_predictions.py)
 
 ## Rebuild the browser demo
+
+If you change the simulator or its input data, run `python -m analytics.chase_backtest --export` first with Node.js 18 or newer installed. This refreshes the [55 chase results](docs/chase-replay.csv). The normal build reads the saved results.
 
 Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and bundles the stylesheet, stadium artwork and licensed fonts into one HTML file in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
 
