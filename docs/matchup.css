@@ -543,8 +543,10 @@ footer span { margin-right: auto }
 #teamLab summary { width: 100%; min-height: 44px; justify-content: space-between; font-size: 13px }
 #teamLab details[open] .team-caption { margin-top: 10px }
 #teamLab td, #teamLab th { padding: 8px 6px; font-size: 12px }
-#reviewBowlers { display: inline-block; padding-top: 8px; font-weight: 650; color: var(--a); font-size: 13px }
-#reviewBowlers:hover { text-decoration: underline }
+#reviewBowlers, #reviewDefence { display: inline-block; padding-top: 8px; font-weight: 650; color: var(--a); font-size: 13px }
+#reviewBowlers:hover, #reviewDefence:hover { text-decoration: underline }
+#nextOver { margin-top: 12px }
+#reviewDefence { padding-top: 3px }
 #bowling { margin-bottom: 20px; scroll-margin-top: 16px }
 #bowlingPhase { width: auto; margin: 0; font-size: 13px }
 #bowling .modes { max-width: 420px }
@@ -571,19 +573,28 @@ footer span { margin-right: auto }
 #teamMethod p { font-size: 14px; margin-bottom: 12px; max-width: 94ch }
 .trial-count { font-size: 12px; font-weight: 650; color: var(--a); padding: 4px 9px;
   border-radius: 6px; background: color-mix(in srgb, var(--a) 10%, transparent) }
-#targetControls { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px }
-#targetRuns {
-  width: 79px;
+.chase-presets { margin: 0 0 12px; gap: 0 10px }
+.chase-presets button { font-size: 12px; min-height: 34px }
+#replayFinal { color: var(--a) }
+.chase-presets button:hover { text-decoration: underline }
+.chase-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px }
+.chase-inputs input {
+  display: block;
+  width: 100%;
   background: var(--field);
   border: 1px solid var(--rail);
   border-radius: 7px;
   min-height: 40px;
   padding-left: 10px;
-  margin-left: 10px;
+  margin-top: 4px;
   font-size: 15px;
   color: var(--text);
   cursor: text;
 }
+#oversHint { margin: 8px 0 }
+#requiredRate:not(:empty) { border-left: 3px solid var(--b); background: var(--field);
+  color: var(--text); font-weight: 600; padding: 9px 12px; margin: 10px 0; border-radius: 0 8px 8px 0 }
+#finalContext { margin-top: 6px }
 #simError, #scenarioWarning { color: var(--warning); padding: 10px 0 }
 #outcome { margin: 18px auto }
 .shares, .split-bar, #rangeSummary, .thresholds, #sampleLegend { display: flex; justify-content: space-between }
@@ -612,6 +623,7 @@ footer span { margin-right: auto }
 #sampleLegend { font-size: 12px; font-weight: 600; flex-wrap: wrap; gap: 6px; margin: 8px 0 }
 #scorePlot svg { width: 100%; display: block }
 #scorePlot text { font-size: 11px; fill: var(--muted) }
+#scoreAxis { text-align: center }
 #overLog { border-bottom: 1px solid var(--line); padding-bottom: 4px }
 .sim-controls { margin: 12px auto; gap: 8px }
 #seedLabel { margin-right: auto }
@@ -653,8 +665,9 @@ footer span { margin-right: auto }
   .shares > div, #sampleLegend, #rangeSummary { font-size: 11px }
   #rangeSummary { padding: 11px }
   .shares strong { font-size: clamp(23px, 7.5vw, 30px) }
-  #targetControls label { flex: none }
-  #targetRuns { width: 66px; margin-left: 5px }
+  .chase-inputs { grid-template-columns: 1fr 1fr }
+  .chase-inputs input { font-size: 16px }
+  .chase-presets button { min-height: 38px }
   #seedLabel { flex-basis: 100% }
   #copyScenario, #rerun { font-size: 12px; padding-inline: 9px; flex-grow: 1 }
 }

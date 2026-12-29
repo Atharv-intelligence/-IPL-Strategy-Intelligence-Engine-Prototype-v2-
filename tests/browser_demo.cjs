@@ -337,6 +337,85 @@ async function check(browser, width, demo) {
   await page.goto(demo + "?season=2025&target=191#teams");
   await contains("outcome", "2,441");
   await contains("teamContext", "Second innings");
+  await page.click("#replayFinal");
+  await contains("requiredRate", "PBKS need 72 from 30 balls", "14.40 per over");
+  await contains("simCaption", "119/4 after 15.0 overs");
+  await contains("outcome", "4,573 wins", "73 ties", "354 wins");
+  await contains("rangeSummary", "26.7%", "7.1%", "1.1%");
+  await contains("sampleLegend", "Actual 184/7", "Simulated 180/8");
+  await contains("defenceRecord", "RCB defending", "16–20", "11.28", "184 legal balls");
+  await contains("reviewDefence", "over 16");
+  await page.click("#overLog summary");
+  await contains("scoreTable", "119/4", "136/4", "144/6", "149/7", "162/7", "184/7");
+  assert.equal(await page.locator("#scoreTable tbody tr").count(), 6);
+  assert.deepEqual(await page.locator("#scorePlot text").allTextContents(),
+    ["200", "150", "100", "15", "16", "17", "18", "19", "20"]);
+  await noOverflow();
+  await page.click("#inningsOne");
+  await select("bowlingPhase", "Powerplay");
+  await page.click("#reviewDefence");
+  await contains("bowlingContext", bengaluru, "Second innings");
+  assert.equal(await page.locator("#bowlingPhase").inputValue(), "Death");
+  await contains("economyLead", "Yash Dayal");
+  await contains("outcome", "354 wins");
+  const runs = page.locator("#chaseRuns");
+  const wickets = page.locator("#chaseWickets");
+  const overs = page.locator("#chaseOvers");
+  for (const [field, bad, good] of [
+    [runs, ["", "-1", "119.5", "191"], "119"],
+    [wickets, ["-1", "10", "1.5"], "4"],
+    [overs, ["", "15.6", "1.20", "20", "19.9", "abc"], "15.0"],
+  ]) {
+    for (const value of bad) {
+      await field.fill(value);
+      assert.ok(await page.locator("#simError").isVisible());
+      assert.ok(await page.locator("#simulation").isHidden());
+      assert.ok(await page.locator("#copyScenario").isDisabled());
+      assert.equal(await text("requiredRate"), "");
+    }
+    await field.fill(good);
+    await contains("outcome", "354 wins");
+  }
+  await overs.fill("15.2");
+  await contains("requiredRate", "72 from 28 balls", "15.43");
+  assert.ok(await page.locator("#finalContext").isHidden());
+  assert.equal(await page.locator("#scorePlot polyline").count(), 1);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+  await page.click("#copyScenario");
+  const partial = new URL(await fallback.inputValue());
+  assert.equal(partial.hash, "#simulator");
+  assert.equal(partial.searchParams.get("balls"), "92");
+  const expectedChase = await snapshot();
+  await page.goto(demo + partial.search + partial.hash);
+  assert.deepEqual(await snapshot(), expectedChase);
+  assert.equal(await overs.inputValue(), "15.2");
+  await overs.fill("6");
+  await page.click("#reviewDefence");
+  assert.equal(await page.locator("#bowlingPhase").inputValue(), "Middle");
+  await runs.fill("190");
+  await wickets.fill("9");
+  await overs.fill("19.5");
+  await contains("requiredRate", "1 from 1 ball", "6.00");
+  assert.doesNotMatch(await text("rangeSummary"), /Target 181/);
+  await contains("reviewDefence", "over 20");
+  await noOverflow();
+  await page.click("#freshChase");
+  await contains("outcome", "2,441");
+  assert.ok(await page.locator("#nextOver").isHidden());
+  await page.click("#fullMatch");
+  await contains("outcome", "2,690");
+  for (const query of ["target=191&balls=90", "runs=119&wickets=4&balls=90",
+                        "target=191&runs=119&wickets=4&balls=90&balls=30"]) {
+    await page.goto(demo + "?" + query + "#simulator");
+    assert.ok(await page.locator("#scenarioWarning").isVisible());
+  }
+  await page.goto(demo + "?target=191&runs=119&wickets=4&balls=120#simulator");
+  assert.ok(await page.locator("#simError").isVisible());
+  await page.goto(demo + "?season=2025&target=191&runs=119&wickets=4&balls=90#simulator");
+  await contains("sampleLegend", "Actual 184/7", "Simulated 180/8");
+  await page.click("#resetTeams");
+  await page.click("#targetChase");
+  await contains("outcome", "2,441");
   await page.goto(demo + "?season=2019#teams");
   assert.ok(await page.locator("#rangeCheck").isHidden());
   await contains("teamContext", "2019");

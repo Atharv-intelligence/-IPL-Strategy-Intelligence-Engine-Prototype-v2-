@@ -42,6 +42,22 @@ Moving from 191 to 201 changed the outcome of **863** successful chases. That me
 
 In full-match mode, the simulator first generates Bengaluru's innings and sets the target one run higher. The median first-innings score is **187**, with the 10th and 90th percentiles at **154 and 215**. Punjab wins 2,690 simulations, Bengaluru wins 2,250 and 60 end level. The example scorecard shows only trial one.
 
+## The last five overs of the 2025 final
+
+[Resume the final at 119/4](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191&runs=119&wickets=4&balls=90#simulator). Bengaluru made 190/9 in match 1473511. After 15 overs Punjab needed 72 runs from 30 balls, or 14.40 per over. Bengaluru conceded 11.28 per over when defending in overs 16–20 across all opponents that season. Check which bowlers contributed to that figure using **Review RCB bowlers for over 16**.
+
+The real chase added 65 runs for three wickets and ended at **184/7**, six runs behind Bengaluru. The [build](../analytics/build_demo.py) calculates each over-end score from the deliveries. The [raw-data test](../tests/test_final_checkpoint.py) independently checks all six points on the chart. The actual line appears only for this match setup, target and starting score.
+
+| From 119/4 after 15 overs | Runs needed | Punjab wins in 5,000 trials | Ties |
+| --- | ---: | ---: | ---: |
+| Target 181 | 62 | 1,333 (26.7%) | 133 |
+| Target 191 | 72 | 354 (7.1%) | 73 |
+| Target 201 | 82 | 53 (1.1%) | 18 |
+
+The three targets use the same draws with seed 2025. Each trial starts at the supplied score. The overs already played are fixed. The first trial for 191 ends at 180/8. The simulation samples the full season, including the final, so **7.1% describes simulated finishes only**. The actual line serves as a reference. To evaluate forecasts on unseen dates, see the separate first-innings test below.
+
+For a different situation, select **Chase a target** and enter the winning score, current runs, wickets lost and overs played. In cricket notation 15.2 means 92 legal balls, leaving 28. Shared links store the legal ball count. **Start at 0/0** clears the starting score, wickets and overs while keeping the target. A tenth wicket, the 120th legal ball or reaching the target ends play. Fewer wickets in hand can shorten a trial, but the model keeps the same delivery distribution within a phase. It cannot estimate a specific bowler’s impact.
+
 ## How well did the score ranges hold up?
 
 **The historical median was slightly closer to the actual scores.** In a separate replay of the 2025 season, the simulator's middle 80% range contained only 40 of 61 first-innings totals (65.6%). Nine scores fell below the range and 12 above it.
@@ -88,11 +104,13 @@ print(json.dumps(export_profiles(load_data(), pd.read_csv(MATCH_PATH))["2025"]))
 ' | node -e '
 const season = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 const {simulate} = require("./docs/simulator.js");
-for (const target of [null, 181, 191, 201]) {
-  const {firstWins, secondWins, ties, scores} = simulate(
-    season, "Royal Challengers Bengaluru", "Punjab Kings", {seed: 2025, trials: 5000, target}
-  );
-  console.log({target, firstWins, secondWins, ties, scores});
+for (const start of [undefined, {runs: 119, wickets: 4, balls: 90}]) {
+  for (const target of start ? [181, 191, 201] : [null, 181, 191, 201]) {
+    const {firstWins, secondWins, ties, scores} = simulate(
+      season, "Royal Challengers Bengaluru", "Punjab Kings", {seed: 2025, trials: 5000, target, start}
+    );
+    console.log({start, target, firstWins, secondWins, ties, scores});
+  }
 }'
 ```
 

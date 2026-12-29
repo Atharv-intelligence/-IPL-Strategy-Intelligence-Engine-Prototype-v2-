@@ -3,6 +3,7 @@ const IPLSimulator = (() => {
   "use strict";
   const PRIOR = 120;
   const STREAM_SIZE = 1024;
+  const FROM_ZERO = {runs: 0, wickets: 0, balls: 0};
 
   // Give each innings its own block of deterministic draws. A quicker chase
   // cannot shift the next trial's sequence when comparing two targets.
@@ -55,13 +56,18 @@ const IPLSimulator = (() => {
     ));
   }
 
-  function play(phases, target, seed, stream, record) {
-    let balls = 0, runs = 0, wickets = 0;
+  // Completed legal balls determine the phase of the next delivery.
+  const phaseIndex = balls => balls < 36 ? 0 : balls < 90 ? 1 : 2;
+
+  function play(phases, target, seed, stream, record, initial = FROM_ZERO) {
+    let {runs, wickets, balls} = initial;
     const overs = record ? [] : null;
+    // The input score anchors the chart. Only subsequent deliveries are sampled.
+    if (record && (runs || wickets || balls)) overs.push({runs, wickets, balls});
     const start = stream * STREAM_SIZE;
     for (let i = 0; i < STREAM_SIZE; i++) {
       const draw = uniform(seed, start + i);
-      const event = phases[balls < 36 ? 0 : balls < 90 ? 1 : 2](draw);
+      const event = phases[phaseIndex(balls)](draw);
       balls += event.legal;
       runs += event.runs;
       // Once the winning run scores, a later run-out cannot change the chase.
@@ -75,7 +81,7 @@ const IPLSimulator = (() => {
     throw new RangeError("Innings could not finish. Check the legal delivery counts.");
   }
 
-  function simulate(season, first, second, {seed = 2025, trials = 5000, target = null} = {}) {
+  function simulate(season, first, second, {seed = 2025, trials = 5000, target = null, start} = {}) {
     if (!season?.teams || first === second ||
         !Object.hasOwn(season.teams, first) || !Object.hasOwn(season.teams, second)) {
       throw new RangeError("Choose two different teams from this season.");
@@ -89,6 +95,14 @@ const IPLSimulator = (() => {
     if (target !== null && (!Number.isSafeInteger(target) || target < 1)) {
       throw new RangeError("Set a positive whole number of runs to win.");
     }
+    if (start !== undefined) {
+      if (target === null) throw new RangeError("A chase in progress needs a fixed target.");
+      if (!Number.isInteger(start?.runs) || start.runs < 0 || start.runs >= target ||
+          !Number.isInteger(start.wickets) || start.wickets < 0 || start.wickets >= 10 ||
+          !Number.isInteger(start.balls) || start.balls < 0 || start.balls >= 120) {
+        throw new RangeError("Enter whole runs below the target, 0–9 wickets lost and 0–119 legal balls bowled.");
+      }
+    }
 
     const opening = target === null ? prepare(season, first, second, 0) : null;
     const chasing = prepare(season, second, first, 1);
@@ -98,7 +112,7 @@ const IPLSimulator = (() => {
       const card = opening ? play(opening, Infinity, seed, trial * 2, trial === 0) : null;
       if (card) totals.push(card.runs);
       const goal = target ?? (card.runs + 1);
-      const chase = play(chasing, goal, seed, trial * 2 + 1, trial === 0);
+      const chase = play(chasing, goal, seed, trial * 2 + 1, trial === 0, start);
       if (chase.runs >= goal) secondWins++;
       else if (chase.runs === goal - 1) ties++;
       else firstWins++;
@@ -109,7 +123,7 @@ const IPLSimulator = (() => {
     return {firstWins, secondWins, ties, scores, sample};
   }
 
-  return {simulate};
+  return {simulate, phaseIndex};
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = IPLSimulator;

@@ -6,6 +6,8 @@
   const trials = 5000;
   const first = el("batFirst"), second = el("chasing"), year = el("teamSeason");
   const target = el("targetRuns");
+  const current = el("chaseRuns"), lost = el("chaseWickets"), played = el("chaseOvers");
+  const final = teamSeasons["2025"].finalChase;
   const phase = el("bowlingPhase");
   const eligible = p => p.balls >= 24 && p.matches >= 3;
   const omitted = new Set();
@@ -193,57 +195,128 @@
     compareOptions(records);
   }
 
-  function sampleCard([opening, chase], a, b, goal) {
-    const overs = balls => `${Math.floor(balls / 6)}.${balls % 6}`;
+  const overs = balls => `${Math.floor(balls / 6)}.${balls % 6}`;
+
+  function setStart({runs = 0, wickets = 0, balls = 0} = {}) {
+    current.value = runs;
+    lost.value = wickets;
+    played.value = overs(balls);
+  }
+
+  function readChase() {
+    if (!fixed) return {};
+    if (!target.validity.valid) return {error: "Enter a whole target from 1 to 400."};
+    if (!current.validity.valid || current.valueAsNumber >= target.valueAsNumber) {
+      return {error: "Enter a whole score from zero to one run below the target."};
+    }
+    if (!lost.validity.valid) return {error: "Enter 0 to 9 wickets lost. Ten wickets ends the innings."};
+    // Cricket notation counts balls after the separator, never tenths of an over.
+    const match = /^([01]?\d)(?:[.,]([0-5]))?$/.exec(played.value.trim());
+    if (!match) return {error: "Enter 0 to 19.5 overs. Use 16.0 after 15.5."};
+    const balls = Number(match[1]) * 6 + Number(match[2] ?? 0);
+    const runs = current.valueAsNumber, wickets = lost.valueAsNumber;
+    return runs || wickets || balls ? {start: {runs, wickets, balls}} : {};
+  }
+
+  function finalScorecard(start, goal) {
+    if (!start || season().finalChase !== final || first.value !== final.first ||
+        second.value !== final.second || goal !== final.target) return null;
+    const checkpoint = final.overs[0];
+    return start.balls === checkpoint.balls && start.runs === checkpoint.runs &&
+      start.wickets === checkpoint.wickets ? {overs: final.overs, ...final.overs.at(-1)} : null;
+  }
+
+  function sampleCard([opening, chase], a, b, goal, start) {
+    const actual = finalScorecard(start, goal);
+    el("finalContext").hidden = !actual;
     const score = s => `${s.runs}/${s.wickets}`;
     const legend = (name, s, cls) => `<span class="${cls}">${name} ${score(s)} (${overs(s.balls)})</span>`;
-    el("sampleTitle").textContent = opening ? "One simulated match" : "One simulated chase";
+    el("sampleTitle").textContent = actual ? "Last five overs" : opening ? "One simulated match" : "One simulated chase";
     el("sampleTarget").textContent = `Target ${goal}`;
-    el("sampleLegend").innerHTML = (opening ? legend(a, opening, "side-a") : "") + legend(b, chase, "side-b");
+    el("sampleLegend").innerHTML = actual
+      ? legend("Actual", actual, "side-a") + legend("Simulated", chase, "side-b")
+      : (opening ? legend(a, opening, "side-a") : "") + legend(b, chase, "side-b");
+    const from = start?.balls ?? 0;
+    const floor = Math.floor((start?.runs ?? 0) / 20) * 20;
     const scale = Math.ceil(Math.max(goal, chase.runs) / 20) * 20;
-    const x = balls => 30 + balls * 3;
-    const y = runs => 112 - 100 * runs / scale;
-    const path = (s, colour) => `<polyline fill="none" stroke="var(--${colour})" stroke-width="2.75"
-      stroke-linejoin="round" points="30,112 ${s.overs.map(p => `${x(p.balls)},${y(p.runs)}`).join(" ")}"/>`;
+    const x = balls => 30 + (balls - from) * 360 / (120 - from);
+    const y = runs => 112 - 100 * (runs - floor) / (scale - floor);
+    const path = (s, colour) => {
+      const points = start ? s.overs : [{balls: 0, runs: 0}, ...s.overs];
+      return `<polyline fill="none" stroke="var(--${colour})" stroke-width="2.75"
+        stroke-linejoin="round" points="${points.map(p => `${x(p.balls)},${y(p.runs)}`).join(" ")}"/>
+        <circle cx="${x(s.balls)}" cy="${y(s.runs)}" r="3" fill="var(--${colour})"/>`;
+    };
+    // Zoom to the remaining overs. Keep labels apart for partial starts.
+    const ticks = [from, ...(from >= 90 ? [96, 102, 108, 114] : [36, 90])
+      .filter(ball => x(ball) >= 74), 120];
     el("scorePlot").innerHTML = `<svg viewBox="0 0 410 140" role="img" aria-label="Cumulative runs by over. Scores are listed below.">
-      ${[scale, scale / 2, 0].map(n => `<path d="M30 ${y(n)}h360" stroke="var(--line)"/>
+      ${[scale, (scale + floor) / 2, floor].map(n => `<path d="M30 ${y(n)}h360" stroke="var(--line)"/>
       <text x="24" y="${y(n) + 4}" text-anchor="end">${n}</text>`).join("")}
-      ${[0, 6, 15, 20].map(n => `<text x="${x(n * 6)}" y="132" text-anchor="middle">${n}</text>
-      <path d="M${x(n * 6)} 12v100" stroke="var(--line)" stroke-dasharray="3 4"/>`).join("")}
-      <text x="201" y="132" text-anchor="middle">Overs</text>
-      ${opening ? path(opening, "a") : `<path d="M30 ${y(goal)}h360" stroke="var(--a)" stroke-dasharray="5 3"/>`}
+      ${ticks.map(n => `<text x="${x(n)}" y="132" text-anchor="middle">${n % 6 ? overs(n) : n / 6}</text>
+      <path d="M${x(n)} 12v100" stroke="var(--line)" stroke-dasharray="3 4"/>`).join("")}
+      ${opening ? path(opening, "a") : `<path d="M30 ${y(goal)}h360" stroke="var(--muted)" stroke-dasharray="5 3"/>`}
+      ${actual ? path(actual, "a") : ""}
       ${path(chase, "b")}</svg>`;
-    const cards = opening ? [opening, chase] : [chase];
+    const cards = [opening || actual, chase].filter(Boolean);
     const cells = s => s ? `<td>${overs(s.balls)}</td><td>${score(s)}</td>` : "<td>—</td><td>—</td>";
-    el("scoreTable").innerHTML = `<thead><tr>${opening ? `<th>Overs</th><th>${a}</th>` : ""}
-      <th>Overs</th><th>${b}</th></tr></thead><tbody>` +
+    el("scoreTable").innerHTML = `<thead><tr>${cards.length === 2 ? `<th>Overs</th><th>${actual ? "Actual" : a}</th>` : ""}
+      <th>Overs</th><th>${actual ? "Simulated" : b}</th></tr></thead><tbody>` +
       Array.from({length: Math.max(...cards.map(s => s.overs.length))}, (_, i) =>
         `<tr>${cards.map(s => cells(s.overs[i])).join("")}</tr>`).join("") + "</tbody>";
   }
 
+  function nextOver(start, defending) {
+    el("nextOver").hidden = !start;
+    if (!start) return;
+    const index = IPLSimulator.phaseIndex(start.balls);
+    const record = season().teams[first.value].bowl[1][index];
+    const history = record.balls
+      ? `${rate(record).toFixed(2)} runs conceded per over across ${record.balls} legal balls`
+      : "No legal balls recorded";
+    el("defenceRecord").textContent = `${defending} defending · Overs ${windows[index]} · ${history}` +
+      (small(record) ? " · Small sample" : "");
+    const review = el("reviewDefence");
+    review.textContent = `Review ${defending} bowlers for over ${Math.floor(start.balls / 6) + 1} ↓`;
+    review.onclick = () => {
+      if (phase.value !== phases[index]) omitted.clear();
+      phase.value = phases[index];
+      showInning(1);
+    };
+  }
+
   function run() {
     clearShare();
-    const valid = !fixed || target.validity.valid;
+    const {start, error} = readChase();
+    const valid = !error;
+    el("simError").textContent = error ?? "";
     el("simError").hidden = valid;
     el("simulation").hidden = !valid;
     el("rangeCheck").hidden = fixed || year.value !== "2025";
     copy.disabled = el("rerun").disabled = !valid;
-    el("requiredRate").textContent = valid && fixed ? `${(target.valueAsNumber / 20).toFixed(2)} needed per over` : "";
+    el("freshChase").hidden = !fixed || (valid && !start);
+    el("requiredRate").textContent = "";
     if (!valid) return;
     const goal = fixed ? target.valueAsNumber : null;
     const a = code(first.value), b = code(second.value);
-    const simulate = target => IPLSimulator.simulate(season(), first.value, second.value, {seed, trials, target});
+    if (fixed) {
+      const needed = goal - (start?.runs ?? 0), left = 120 - (start?.balls ?? 0);
+      el("requiredRate").textContent = `${b} need ${needed} from ${left} ${left === 1 ? "ball" : "balls"} · ` +
+        `${(6 * needed / left).toFixed(2)} per over`;
+    }
+    const simulate = target => IPLSimulator.simulate(season(), first.value, second.value, {seed, trials, target, start});
     const result = simulate(goal);
     const pct = count => (100 * count / trials).toFixed(1) + "%";
     const shares = [[a, result.firstWins, "side-a"], ["Tie", result.ties, "tied"], [b, result.secondWins, "side-b"]];
     el("seedLabel").textContent = `Seed ${seed}`;
-    el("simCaption").textContent = fixed ? `${b} chasing ${goal} against ${a} · 20 overs` : `${a} batting first · ${b} chasing · 20 overs`;
+    const state = start ? `${start.runs}/${start.wickets} after ${overs(start.balls)} overs` : "20 overs";
+    el("simCaption").textContent = fixed ? `${b} chasing ${goal} against ${a} · ${state}` : `${a} batting first · ${b} chasing · 20 overs`;
     el("outcome").innerHTML = `<div class="shares">` + shares.map(([team, count, cls]) =>
       `<div class="${cls}">${team}<strong>${pct(count)}</strong>${count.toLocaleString("en-GB")} ${team === "Tie" ? "ties" : "wins"}</div>`
     ).join("") + `</div><div class="split-bar" aria-hidden="true">` + shares.map(([, count, cls]) =>
       `<i class="${cls}" style="width:${100 * count / trials}%"></i>`).join("") + "</div>";
     if (fixed) {
-      const goals = [goal - 10, goal, goal + 10].filter(n => n > 0 && n <= 400);
+      const goals = [goal - 10, goal, goal + 10].filter(n => n > (start?.runs ?? 0) && n <= 400);
       el("rangeSummary").innerHTML = `<span>${b} chase wins by target</span><div class="thresholds">` +
         goals.map(n => `<span>Target ${n}<strong>${pct((n === goal ? result : simulate(n)).secondWins)}</strong></span>`).join("") + "</div>";
     } else {
@@ -251,7 +324,8 @@
       el("rangeSummary").innerHTML = `<span>${a} median score <strong>${mid}</strong></span>
         <span>Middle 80% <strong>${lo}–${hi}</strong></span>`;
     }
-    sampleCard(result.sample, a, b, goal ?? result.sample[0].runs + 1);
+    nextOver(start, a);
+    sampleCard(result.sample, a, b, goal ?? result.sample[0].runs + 1, start);
   }
 
   function mode(chase) {
@@ -280,7 +354,12 @@
     });
     for (const name of omitted) url.searchParams.append("out", name);
     if (bowling) url.hash = "bowling";
-    if (fixed && target.validity.valid) url.searchParams.set("target", target.valueAsNumber);
+    const {start, error} = readChase();
+    if (fixed && !error) url.searchParams.set("target", target.valueAsNumber);
+    if (start) {
+      for (const [key, value] of Object.entries(start)) url.searchParams.set(key, value);
+      if (!bowling) url.hash = "simulator";
+    }
     link.value = url.href;
     try {
       await navigator.clipboard.writeText(url.href);
@@ -305,8 +384,11 @@
     const metric = params.get("metric") ?? "runs";
     const windowName = params.get("phase") ?? "Death";
     const exclusions = params.getAll("out");
-    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase"];
+    const stateKeys = ["runs", "wickets", "balls"];
+    const resumed = stateKeys.some(key => params.has(key));
+    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", ...stateKeys];
     if (!teams || keys.some(key => params.getAll(key).length > 1)
+        || (resumed && (goal === null || !stateKeys.every(key => /^\d{1,3}$/.test(params.get(key)))))
         || !phases.includes(windowName)
         || ((a !== null || b !== null) && (a === b || !Object.hasOwn(teams, a) || !Object.hasOwn(teams, b)))
         || !/^\d{1,10}$/.test(number) || Number(number) > 0xffffffff
@@ -319,6 +401,7 @@
     inning = Number(chart) - 1;
     phase.value = windowName;
     mode(goal !== null);
+    setStart(resumed ? Object.fromEntries(stateKeys.map(key => [key, Number(params.get(key))])) : {});
     // An invalid target leaves the chase visibly incomplete until corrected.
     target.value = goal === null ? "191" : /^\d{1,3}$/.test(goal) ? goal : "";
     el("phaseMetric").value = metric;
@@ -347,7 +430,11 @@
   }
   el("fullMatch").onclick = () => { mode(false); run(); };
   el("targetChase").onclick = () => { mode(true); showInning(1); run(); };
-  target.oninput = run;
+  for (const field of [target, current, lost, played]) field.oninput = run;
+  el("freshChase").onclick = () => { setStart(); run(); };
+  el("replayFinal").onclick = () => restore(new URLSearchParams({
+    season: "2025", first: final.first, second: final.second, target: final.target, ...final.overs[0],
+  }));
   el("rerun").onclick = () => { seed = (seed + 1) >>> 0; run(); };
 
   // Streamlit includes the dashboard by itself. The public and offline pages

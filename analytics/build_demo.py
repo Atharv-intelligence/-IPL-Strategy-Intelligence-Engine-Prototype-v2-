@@ -10,7 +10,7 @@ import pandas as pd
 from analytics.feature_engineering import create_phase_feature
 from analytics.matchup_analysis import create_matchup_stats
 from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
-from analytics.team_profiles import export_profiles
+from analytics.team_profiles import export_profiles, team_deliveries
 
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
@@ -51,8 +51,28 @@ def render(page, data):
     return f"{before}{DATA_TAG}\n{payload}\n</script>{tail}"
 
 
+def final_chase(deliveries, matches):
+    """Keep the actual 2025 final scorecard separate from simulated deliveries."""
+    match_id = 1473511
+    rows = team_deliveries(deliveries.loc[deliveries.match_id.eq(match_id)], matches)
+    first, second = (rows.loc[rows.inning.eq(i)] for i in (1, 2))
+    if first.empty or second.empty or not rows.season.eq(2025).all():
+        raise ValueError("Missing 2025 final innings for the chase example.")
+    by_over = second.groupby("over").agg(
+        runs=("total_runs", "sum"), wickets=("team_wicket", "sum"), balls=("legal", "sum"),
+    ).cumsum().loc[15:20]
+    if by_over.balls.tolist() != list(range(90, 121, 6)):
+        raise ValueError("Incomplete last five overs in the 2025 final.")
+    return {
+        "matchId": match_id, "first": first.batting_team.iloc[0], "second": second.batting_team.iloc[0],
+        "target": int(first.total_runs.sum()) + 1, "overs": by_over.to_dict("records"),
+    }
+
+
 def team_data(deliveries, matches):
-    payload = json.dumps(export_profiles(deliveries, matches), separators=(",", ":"), sort_keys=True)
+    profiles = export_profiles(deliveries, matches)
+    profiles["2025"]["finalChase"] = final_chase(deliveries, matches)
+    payload = json.dumps(profiles, separators=(",", ":"), sort_keys=True)
     return "const teamSeasons = " + payload.replace("<", "\\u003c") + ";\n"
 
 

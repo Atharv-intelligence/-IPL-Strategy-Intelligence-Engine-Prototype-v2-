@@ -57,6 +57,66 @@ test("a winning wide just after a completed over has its own final snapshot", ()
   ]);
 });
 
+test("a chase resumes at the supplied legal ball and crosses both phase boundaries", () => {
+  const data = fixture();
+  data.league[1] = [1, 2, 3].map(runs => ({events: [[runs, 1, 0, 1]]}));
+  const start = Object.freeze({runs: 50, wickets: 2, balls: 35});
+  const result = simulate(data, "A", "B", {target: 300, start, trials: 3});
+  assert.equal(result.firstWins, 3);
+  assert.equal(result.sample[0], null);
+  const {overs} = result.sample[1];
+  assert.equal(overs.length, 16);
+  assert.deepEqual(overs[0], start);
+  assert.notEqual(overs[0], start);
+  assert.deepEqual(overs[1], {runs: 51, wickets: 2, balls: 36});
+  assert.deepEqual(overs[2], {runs: 63, wickets: 2, balls: 42});
+  assert.deepEqual(overs[10], {runs: 159, wickets: 2, balls: 90});
+  assert.deepEqual(overs[11], {runs: 177, wickets: 2, balls: 96});
+  assert.deepEqual(overs.at(-1), {runs: 249, wickets: 2, balls: 120});
+  const death = {runs: 159, wickets: 2, balls: 90};
+  const chase = simulate(data, "A", "B", {target: 161, start: death, trials: 1});
+  assert.deepEqual(chase.sample[1].overs, [death, {runs: 162, wickets: 2, balls: 91}]);
+});
+
+test("one ball or one wicket left can end the chase, including on an extra", () => {
+  const start = {runs: 189, wickets: 9, balls: 119};
+  const last = target => simulate(fixture(), "A", "B", {target, start, trials: 2});
+  assert.equal(last(190).secondWins, 2);
+  assert.equal(last(191).ties, 2);
+  assert.equal(last(192).firstWins, 2);
+  const extra = fixture([[1, 0, 1, 1]]);
+  const stopped = simulate(extra, "A", "B", {target: 191, start, trials: 2});
+  assert.deepEqual(stopped.sample[1].overs, [start, {runs: 190, wickets: 10, balls: 119}]);
+  assert.equal(stopped.ties, 2);
+  const early = {runs: 1, wickets: 1, balls: 0};
+  const won = simulate(extra, "A", "B", {target: 2, start: early, trials: 1});
+  assert.deepEqual(won.sample[1].overs, [early, {runs: 2, wickets: 1, balls: 0}]);
+});
+
+test("an explicit fresh chase preserves the original sample and partial chases pair draws", () => {
+  const data = fixture([[0, 1, 1, 5], [0, 1, 0, 25], [1, 1, 0, 48], [4, 1, 0, 22]]);
+  const chase = (target, start) => simulate(data, "A", "B", {target, start, trials: 500});
+  assert.deepEqual(chase(155, {runs: 0, wickets: 0, balls: 0}), chase(155));
+  const start = {runs: 120, wickets: 5, balls: 90};
+  const lower = chase(155, start), higher = chase(156, start);
+  assert.deepEqual(chase(155, start), lower);
+  assert.ok(higher.ties > 0 && higher.firstWins > 0 && higher.secondWins > 0);
+  assert.equal(lower.secondWins, higher.secondWins + higher.ties);
+});
+
+test("reject incomplete, non-integer and finished starting states", () => {
+  const data = fixture();
+  const fresh = {runs: 0, wickets: 0, balls: 0};
+  assert.throws(() => simulate(data, "A", "B", {start: fresh}), /fixed target/);
+  const chase = start => simulate(data, "A", "B", {target: 191, start, trials: 1});
+  assert.throws(() => chase(null), RangeError);
+  for (const [key, limit] of [["runs", 191], ["wickets", 10], ["balls", 120]]) {
+    for (const value of [undefined, NaN, "1", -1, 0.5, limit, limit + 1]) {
+      assert.throws(() => chase({...fresh, [key]: value}), RangeError);
+    }
+  }
+});
+
 test("batting and bowling receive equal weight after separate league smoothing", () => {
   const data = fixture([[0, 1, 1, 100]]);
   data.teams.B.bat[1] = phases([[1, 1, 1, 120]]);

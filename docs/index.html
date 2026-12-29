@@ -205,18 +205,33 @@
         </div>
         <div class="modes" role="group" aria-label="Simulation mode">
           <button id="fullMatch" aria-pressed="true">Full match</button>
-          <button id="targetChase" aria-pressed="false">Set a target</button>
+          <button id="targetChase" aria-pressed="false">Chase a target</button>
+        </div>
+        <div class="line chase-presets">
+          <button class="link" id="replayFinal" type="button">Try the 2025 final after 15 overs</button>
+          <button class="link" id="freshChase" type="button" hidden>Start at 0/0</button>
         </div>
         <div id="targetControls" hidden>
-          <label>Runs to win<input id="targetRuns" type="number" inputmode="numeric" required min="1" max="400" value="191" step="1"></label>
-          <span id="requiredRate"></span>
+          <div class="chase-inputs">
+            <label>Target<input id="targetRuns" type="number" inputmode="numeric" required min="1" max="400" value="191" step="1"></label>
+            <label>Runs<input id="chaseRuns" type="number" inputmode="numeric" required min="0" max="399" value="0" step="1"></label>
+            <label>Wickets lost<input id="chaseWickets" type="number" inputmode="numeric" required min="0" max="9" value="0" step="1"></label>
+            <label>Overs<input id="chaseOvers" type="text" inputmode="decimal" required value="0" aria-describedby="oversHint"></label>
+          </div>
+          <p id="oversHint" class="team-caption">Enter overs as 15.2 for 15 overs and 2 balls. Target is the score needed to win.</p>
+          <div id="requiredRate" role="status"></div>
         </div>
-        <p id="simError" role="alert" hidden>Enter a whole number from 1 to 400 runs to win.</p>
+        <p id="simError" role="alert" hidden></p>
         <p id="scenarioWarning" role="alert" hidden>This link has invalid settings. Showing the default 2025 match.</p>
         <div id="simulation">
           <p class="team-caption" id="simCaption"></p>
+          <p class="team-caption" id="finalContext" hidden>2025 final · The chart compares one simulated finish with the actual chase. The simulation uses the whole season, including this final.</p>
           <div id="outcome" aria-live="polite" aria-atomic="true"></div>
           <div id="rangeSummary"></div>
+          <div id="nextOver" hidden>
+            <p class="team-caption" id="defenceRecord"></p>
+            <a id="reviewDefence" href="#bowling"></a>
+          </div>
           <p class="team-caption" id="rangeCheck" hidden>In a 2025 replay using only earlier dates, the middle 80% range contained 40 of 61 actual first-innings totals.</p>
           <div class="line sample-heading">
             <strong id="sampleTitle">One simulated match</strong>
@@ -224,6 +239,7 @@
           </div>
           <div id="sampleLegend"></div>
           <div id="scorePlot"></div>
+          <p class="team-caption" id="scoreAxis">Overs played</p>
           <details id="overLog">
             <summary>Over-by-over scorecard</summary>
             <div class="scroll"><table id="scoreTable" aria-label="Cumulative scores after each over"></table></div>
@@ -285,6 +301,7 @@
       <p>The phase to review has the highest average of the batting run rate and the opponent’s runs conceded per over, relative to that phase’s league rate. Both sides need at least three matches and 60 legal balls in a phase for this comparison. These are practical cutoffs for small samples.</p>
       <p>Each simulated delivery samples runs, legality and wicket together. The batting and bowling records get equal weight after each is blended with 120 delivery events drawn proportionally from the season’s league record for that innings and phase. That smoothing weight is a modelling choice. Smaller samples rely more on the league.</p>
       <p>Innings end at 120 legal balls, 10 wickets or a successful chase. Ties stand. The score range runs from the 10th to the 90th percentile. The chart shows the first trial. In chase mode the dashed line marks the target. Comparing targets reuses the same random draws. Run again changes the seed and Reset restores it.</p>
+      <p>To resume a chase, enter the score, wickets lost and completed overs. Only balls still to come are simulated. Wickets lost reduce how many more wickets the team can afford. The scoring rates for a phase stay the same regardless of wickets in hand. Target comparisons skip scores the side has already reached.</p>
       <p>The model assumes independent deliveries. It omits lineups, venues, weather, revised targets, free hits and changes of tactics under pressure. The season data includes the final. These scenarios cannot predict the outcome of a future match.</p>
       <p>In a separate replay of 61 matches in 2025, the simulated first-innings median missed by 29.28 runs on average. Using the median of earlier totals missed by 28.56. Both used only completed first innings from earlier dates in that season. This check does not evaluate win shares. <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#how-well-did-the-score-ranges-hold-up" target="_blank" rel="noopener">See the replay and tests ↗</a></p>
     </details>
