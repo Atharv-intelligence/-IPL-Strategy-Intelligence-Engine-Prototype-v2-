@@ -28,6 +28,22 @@ Economy is six times runs charged divided by legal balls. Dayal conceded 58 off 
 
 The cutoffs screen short records and do not guarantee a stable ranking. The cards compare unrounded rates, retain ties and require two selected bowlers meeting both minimums. Smaller samples remain visible in the table. Unticking bowlers changes only this comparison. The simulator draws from the full team record. Changing teams, season, innings or phase restores all qualifying bowlers.
 
+### How much does one match matter?
+
+[Leave out Bengaluru’s match against Rajasthan on 24 April](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death&omitMatch=1473479#bowling). In overs 16–20, B Kumar conceded 22 off six legal balls, while JR Hazlewood took three wickets for seven runs. Leaving out that fixture removes both spells and Dayal’s from the same comparison.
+
+| Bowler | Excluded balls / runs / wickets | Balls left | Runs left | Wickets left | Economy | Wickets per 100 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| B Kumar | 6 / 22 / 0 | 42 | 82 | 3 | **11.71** | **7.14** |
+| JR Hazlewood | 12 / 7 / 3 | 35 | 82 | 2 | 14.06 | 5.71 |
+| Yash Dayal | 6 / 4 / 1 | 29 | 60 | 2 | 12.41 | 6.90 |
+
+The three bowlers appeared in **seven distinct matches** in this phase. Leaving out one match at a time changes the economy leader three times and the wicket-rate leader twice. The Rajasthan match changes both, so four distinct matches change at least one leader. I’d review those spells before drawing a conclusion about who should bowl.
+
+The check keeps the original shortlist fixed, removes every selected bowler’s contribution to that fixture and recalculates rates from the remaining totals. A change includes a new tie, a broken tie or the loss of all credited wickets. A bowler with no legal balls left makes the check inconclusive. The dashboard flags remaining samples below the original cutoffs. For example, [omitting 3 May](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death&omitMatch=1473489#bowling) leaves Dayal with only 23 legal balls. This describes dependence on specific matches. It cannot isolate the effects of opponents, fields or match pressure.
+
+The [Python tests](../tests/test_team_profiles.py) reconcile each spell with the raw deliveries. The [browser calculation tests](../tests/bowling.cjs) independently add up the remaining spells in all 6,646 checks across the default shortlists. Run `node --test tests/bowling.cjs` from the repository root.
+
 ## A controlled chase
 
 Set a target of **191 runs to win**. Use seed 2025 and compare the same 5,000 simulated Punjab chases with the target raised and lowered by ten. Each trial has its own random sequence, so finishing a chase early does not change the next trial.

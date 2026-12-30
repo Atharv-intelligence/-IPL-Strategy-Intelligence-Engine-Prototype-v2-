@@ -9,7 +9,9 @@
   const current = el("chaseRuns"), lost = el("chaseWickets"), played = el("chaseOvers");
   const final = teamSeasons["2025"].finalChase;
   const phase = el("bowlingPhase");
-  const eligible = p => p.balls >= 24 && p.matches >= 3;
+  const {eligible, leaders, sensitivity} = IPLBowling;
+  const spellCheck = el("bowlingCheck"), fixture = el("spellMatch");
+  const shortDate = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", timeZone: "UTC"});
   const omitted = new Set();
   const copy = el("copyScenario");
   const seasons = Object.keys(teamSeasons).sort().reverse();
@@ -40,6 +42,7 @@
     if (!names.includes(b) || b === a) b = names.find(name => name !== a);
     choose(first, names.filter(name => name !== b), a);
     choose(second, names.filter(name => name !== a), b);
+    spellCheck.open = false;
     omitted.clear();
     for (const name of exclusions) omitted.add(name);
     renderPhases();
@@ -119,33 +122,110 @@
     renderBowling(b, teams[b].bowlers[inning][phases.indexOf(phase.value)]);
   }
 
+  function showSpells({id, rows, leaders, runsChanged, wicketsChanged}, opponent) {
+    el("spellFixture").textContent = `vs ${opponent} · Match ${id}`;
+    function describe(key, title, changed) {
+      const label = document.createElement("strong");
+      const top = leaders?.[key];
+      label.textContent = !top ? "Too few balls to compare" : top.length ?
+        top.map(p => p.name).join(" · ") + (top.length > 1 ? " (tied)" : "") : "No credited wickets";
+      const status = !top ? "" : changed ? " · changed" : " · unchanged";
+      el(key === "runs" ? "spellEconomy" : "spellWickets").replaceChildren(title + " · ", label, status);
+    }
+    describe("runs", "Lowest economy", runsChanged);
+    describe("wickets", "Highest wicket rate", wicketsChanged);
+    const short = rows.filter(p => !eligible(p)).map(p => p.name);
+    el("spellWarning").hidden = !short.length;
+    el("spellWarning").textContent = "Below the original sample cutoff after removal · " + short.join(", ");
+
+    const body = el("spellRows");
+    body.replaceChildren();
+    const count = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+    function entry(cell, value, detail) {
+      cell.textContent = value;
+      const note = document.createElement("small");
+      note.textContent = detail;
+      cell.append(note);
+    }
+    for (const p of rows) {
+      const row = body.insertRow();
+      const heading = document.createElement("th");
+      heading.scope = "row";
+      row.append(heading);
+      entry(heading, p.name, `${count(p.balls, "ball")} · ${p.matches} matches`);
+      const removed = row.insertCell();
+      if (p.game) {
+        const [, balls, runs, wickets] = p.game;
+        entry(removed, count(balls, "ball"), `${count(runs, "run")} · ${count(wickets, "wkt")}`);
+      } else removed.textContent = "None";
+      for (const key of ["runs", "wickets"]) {
+        const cell = row.insertCell();
+        entry(cell, p.balls ? rate(p, key).toFixed(2) : "—", count(p[key], key === "runs" ? "run" : "wkt"));
+        if (leaders?.[key].includes(p)) cell.className = key === "runs" ? "best-run" : "best-wicket";
+      }
+    }
+  }
+
+  function reviewMatches(pool) {
+    const previous = spellCheck.open && fixture.value;
+    const checks = sensitivity(pool);
+    const valid = checks.filter(c => c.leaders);
+    const changes = valid.filter(c => c.runsChanged || c.wicketsChanged);
+    const both = changes.find(c => c.runsChanged && c.wicketsChanged);
+    const skipped = checks.length - valid.length;
+    el("bowlingImpact").textContent = (valid.length ?
+      `Leaders change in ${changes.length} of ${valid.length} checks` : "Too few balls left") +
+      (skipped ? ` · ${skipped} inconclusive` : "");
+    el("spellCounts").textContent = valid.length ?
+      `Economy leaders changed in ${valid.filter(c => c.runsChanged).length} of ${valid.length} checks. ` +
+      `Wicket-rate leaders changed in ${valid.filter(c => c.wicketsChanged).length} of ${valid.length}.` : "";
+    const side = inning ? first.value : second.value;
+    const {fixtures} = season();
+    const opponent = id => fixtures[id][1] === side ? fixtures[id][2] : fixtures[id][1];
+    fixture.replaceChildren(...checks.map(c => {
+      const day = shortDate.format(new Date(fixtures[c.id][0]));
+      const impact = !c.leaders ? "Too few balls" : c.runsChanged && c.wicketsChanged ? "Both leads change"
+        : c.runsChanged ? "Economy lead changes" : c.wicketsChanged ? "Wicket lead changes" : "Same leaders";
+      return new Option(`${day} vs ${code(opponent(c.id))} · ${impact}`, c.id);
+    }));
+    const chosen = checks.find(c => String(c.id) === previous) || both || changes[0] || checks[0];
+    fixture.value = String(chosen.id);
+    fixture.onchange = () => {
+      clearShare();
+      const chosen = checks[fixture.selectedIndex];
+      showSpells(chosen, opponent(chosen.id));
+    };
+    showSpells(chosen, opponent(chosen.id));
+    spellCheck.hidden = false;
+  }
+
   function compareOptions(records) {
     const pool = records.filter(p => eligible(p) && !omitted.has(p.name));
     const warning = el("bowlingWarning");
     warning.hidden = pool.length >= 2;
     el("bowlingLeaders").hidden = !warning.hidden;
     if (pool.length < 2) {
+      spellCheck.hidden = true;
+      spellCheck.open = false;
+      fixture.replaceChildren();
       warning.textContent = records.length
         ? `Selected bowlers meeting both cutoffs · ${pool.length} of ${records.length}. A comparison needs at least two.`
         : "No deliveries recorded for this phase.";
       return;
     }
-    // Compare fractions before rounding. Keep every bowler with the same rate.
-    function leaders(key, direction) {
-      const gap = (a, b) => a[key] * b.balls - b[key] * a.balls;
-      const best = pool.reduce((a, b) => direction * gap(a, b) > 0 ? a : b);
-      return pool.filter(p => gap(p, best) === 0);
-    }
     function card(id, rows, key, units) {
-      const value = rate(rows[0], key);
-      const none = key === "wickets" && !value;
+      const none = !rows.length;
       el(id + "Lead").textContent = none ? "No credited wickets" : rows.map(p => p.name).join(" · ");
       el(id + "Detail").textContent = none ? "No difference in this sample" :
-        `${value.toFixed(2)} ${units} · ` + (rows.length > 1 ? `${rows.length} tied` :
+        `${rate(rows[0], key).toFixed(2)} ${units} · ` + (rows.length > 1 ? `${rows.length} tied` :
           `${rows[0].balls} balls in ${rows[0].matches} matches`);
     }
-    card("economy", leaders("runs", -1), "runs", "runs per over");
-    card("wicket", leaders("wickets", 1), "wickets", "per 100 balls");
+    const best = leaders(pool);
+    card("economy", best.runs, "runs", "runs per over");
+    card("wicket", best.wickets, "wickets", "per 100 balls");
+    // An older cached season file may only have aggregate records.
+    if (season().fixtures && pool.every(p => p.games)) reviewMatches(pool);
+    else spellCheck.hidden = true;
   }
 
   function renderBowling(side, records) {
@@ -279,7 +359,7 @@
     const review = el("reviewDefence");
     review.textContent = `Review ${defending} bowlers for over ${Math.floor(start.balls / 6) + 1} ↓`;
     review.onclick = () => {
-      if (phase.value !== phases[index]) omitted.clear();
+      if (phase.value !== phases[index]) { spellCheck.open = false; omitted.clear(); }
       phase.value = phases[index];
       showInning(1);
     };
@@ -309,9 +389,8 @@
     el("replaySummary").textContent = `${verdict} Teams reached ${hits} of ${rows.length} targets. Both simulations used the real score after 15 overs and records from earlier dates. One season gives limited evidence.`;
     const difference = r => team(r) - league(r);
     const largest = rows.reduce((a, b) => Math.abs(difference(a)) >= Math.abs(difference(b)) ? a : b);
-    const date = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", timeZone: "UTC"});
     matches.replaceChildren(...rows.map(r => new Option(
-      `${date.format(new Date(r.date))} · ${code(r.second)} chasing vs ${code(r.first)}`, r.match_id
+      `${shortDate.format(new Date(r.date))} · ${code(r.second)} chasing vs ${code(r.first)}`, r.match_id
     )));
     matches.value = String(largest.match_id);
     const signed = n => (n > 0 ? "+" : "") + n.toFixed(4);
@@ -398,6 +477,7 @@
       seed, innings: inning + 1, metric: el("phaseMetric").value, phase: phase.value,
     });
     for (const name of omitted) url.searchParams.append("out", name);
+    if (spellCheck.open && !spellCheck.hidden) url.searchParams.set("omitMatch", fixture.value);
     if (bowling) url.hash = "bowling";
     const {start, error} = readChase();
     if (fixed && !error) url.searchParams.set("target", target.valueAsNumber);
@@ -418,6 +498,9 @@
   }
   copy.onclick = () => share(false);
   el("copyBowling").onclick = () => share(true);
+  spellCheck.ontoggle = () => {
+    if (el("scenarioUrl").value || el("bowlingUrl").value) clearShare();
+  };
 
   function restore(params = new URLSearchParams()) {
     const selected = params.get("season") ?? "2025";
@@ -431,7 +514,7 @@
     const exclusions = params.getAll("out");
     const stateKeys = ["runs", "wickets", "balls"];
     const resumed = stateKeys.some(key => params.has(key));
-    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", ...stateKeys];
+    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", "omitMatch", ...stateKeys];
     if (!teams || keys.some(key => params.getAll(key).length > 1)
         || (resumed && (goal === null || !stateKeys.every(key => /^\d{1,3}$/.test(params.get(key)))))
         || !phases.includes(windowName)
@@ -454,9 +537,15 @@
     choose(year, seasons, selected);
     populate(a ?? "Royal Challengers Bengaluru", b ?? "Punjab Kings", exclusions);
     const options = teams[inning ? first.value : second.value].bowlers[inning][phases.indexOf(windowName)];
-    if (omitted.size !== exclusions.length || exclusions.some(name => !options.some(p => eligible(p) && p.name === name))) {
+    const game = params.get("omitMatch");
+    if (omitted.size !== exclusions.length || exclusions.some(name => !options.some(p => eligible(p) && p.name === name))
+        || (game !== null && (spellCheck.hidden || ![...fixture.options].some(o => o.value === game)))) {
       restore();
       el("scenarioWarning").hidden = el("bowlingLinkWarning").hidden = false;
+    } else if (game !== null) {
+      fixture.value = game;
+      fixture.onchange();
+      spellCheck.open = true;
     }
   }
 
@@ -464,9 +553,9 @@
   el("swapTeams").onclick = () => populate(second.value, first.value);
   el("resetTeams").onclick = () => restore();
   el("phaseMetric").onchange = renderPhases;
-  phase.onchange = () => { omitted.clear(); renderPhases(); };
+  phase.onchange = () => { spellCheck.open = false; omitted.clear(); renderPhases(); };
   function showInning(i) {
-    if (i !== inning) omitted.clear();
+    if (i !== inning) { spellCheck.open = false; omitted.clear(); }
     inning = i;
     renderPhases();
   }

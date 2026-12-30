@@ -57,23 +57,35 @@ def export_profiles(deliveries, matches):
     data = team_deliveries(deliveries, matches)
     result = profiles_from_rows(data)
     for season in result.values():
+        season["fixtures"] = {}
         for team in season["teams"].values():
             team["bowlers"] = [[[] for _ in PHASES] for _ in (1, 2)]
+    for game in matches.loc[matches.match_id.isin(data.match_id)].itertuples(index=False):
+        fixtures = result[str(game.season)]["fixtures"]
+        fixtures[str(game.match_id)] = [game.date, game.team1, game.team2]
 
     # A bye costs the team a run but the bowler none. It still breaks a dot.
     if data["bowler"].isna().any():
         raise ValueError("Missing bowler on a regulation delivery.")
     data["dot"] = data["legal"] & data["total_runs"].eq(0)
     keys = ["season", "bowling_team", "inning", "phase", "bowler"]
-    records = data.groupby(keys, as_index=False, sort=False).agg(
-        matches=("match_id", "nunique"), balls=("legal", "sum"),
-        runs=("charged_runs", "sum"), wickets=("bowler_wicket", "sum"), dots=("dot", "sum"),
+    spells = data.groupby(keys + ["match_id"], as_index=False, sort=True).agg(
+        balls=("legal", "sum"), runs=("charged_runs", "sum"),
+        wickets=("bowler_wicket", "sum"), dots=("dot", "sum"),
+    )
+    # Keep the shared match ID so one omission removes every affected spell.
+    # Even a spell with no legal balls can contribute charged runs or a wicket.
+    fields = ["match_id", "balls", "runs", "wickets"]
+    spells["games"] = spells[fields].to_numpy(dtype=int).tolist()
+    records = spells.groupby(keys, as_index=False, sort=False).agg(
+        matches=("match_id", "size"), balls=("balls", "sum"), runs=("runs", "sum"),
+        wickets=("wickets", "sum"), dots=("dots", "sum"), games=("games", list),
     ).sort_values(["balls", "bowler"], ascending=[False, True])
     for row in records.itertuples(index=False):
         grid = result[str(row.season)]["teams"][row.bowling_team]["bowlers"]
         grid[row.inning - 1][PHASES.index(row.phase)].append({
             "name": row.bowler, "matches": row.matches, "balls": row.balls,
-            "runs": row.runs, "wickets": row.wickets, "dots": row.dots,
+            "runs": row.runs, "wickets": row.wickets, "dots": row.dots, "games": row.games,
         })
     return result
 

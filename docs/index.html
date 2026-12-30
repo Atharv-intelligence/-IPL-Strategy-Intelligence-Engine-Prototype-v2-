@@ -280,6 +280,29 @@
         </div>
         <p id="bowlingWarning" class="small" hidden></p>
       </div>
+      <details id="bowlingCheck" hidden>
+        <summary><span>Leave out one match <span id="bowlingImpact"></span></span></summary>
+        <div class="spell-review">
+          <div>
+            <label>Match to leave out<select id="spellMatch"></select></label>
+            <p id="spellFixture" class="team-caption"></p>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <p id="spellEconomy"></p>
+            <p id="spellWickets"></p>
+            <p id="spellWarning" class="small" hidden></p>
+          </div>
+        </div>
+        <p class="team-caption">The rates and totals below exclude the selected match. The “Left out” column shows what each bowler contributed in that match.</p>
+        <div class="scroll">
+          <table id="spellTable" aria-label="Remaining bowling rates and the omitted spell">
+            <thead><tr><th>Bowler</th><th>Left out</th><th>Economy</th><th>Wkts/100</th></tr></thead>
+            <tbody id="spellRows"></tbody>
+          </table>
+        </div>
+        <p id="spellCounts" class="team-caption"></p>
+        <p class="team-caption">Each check removes one fixture from every selected bowler’s record in this phase. The shortlist stays fixed. Ties count as a change if the leaders differ. The cards above and simulator keep the full data.</p>
+      </details>
       <p class="team-caption" id="selectionHint">Untick unavailable bowlers. Changing teams, innings, season or phase resets the list.</p>
       <div class="scroll">
         <table aria-label="Bowling records by legal balls bowled" id="bowlerTable">
@@ -756,6 +779,7 @@ if (watson) {
 </script>
 <script src="team-data.js"></script>
 <script src="simulator.js"></script>
+<script src="bowling.js"></script>
 <script src="teams.js"></script>
 </body>
 </html>

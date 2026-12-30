@@ -18,7 +18,7 @@ PAGE = DOCS / "index.html"
 ARCHIVE = DOCS / "ipl-matchups.zip"
 DATA_TAG = '<script type="application/json" id="records">'
 STYLE_TAG = '<link rel="stylesheet" href="matchup.css">'
-TEAM_SCRIPTS = ("team-data.js", "simulator.js", "teams.js")
+TEAM_SCRIPTS = ("team-data.js", "simulator.js", "bowling.js", "teams.js")
 
 
 def export_data(deliveries, matches):

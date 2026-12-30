@@ -28,7 +28,7 @@ The simulator samples historical deliveries and holds the scoring process fixed 
 
 [Compare Bengaluru’s 2025 death bowlers when defending](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death#bowling). Among bowlers with at least 24 legal balls across three or more matches, **Yash Dayal** had the lowest economy (10.97) and **JR Hazlewood** took the most wickets per 100 balls (10.64). Each bowled in five matches. These records cover all opponents.
 
-Untick an unavailable bowler to see how the comparison changes. **Copy bowling link** saves that selection. The [delivery counts and limitations](docs/team-analysis.md#bowling-when-defending) explain why a short spell can change the order. The simulator uses team totals throughout.
+[Leave out the Rajasthan match](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death&omitMatch=1473479#bowling) and **B Kumar leads both measures**. At least one leader changes in four of seven checks. Untick unavailable bowlers, inspect a different match and use **Copy bowling link** to save both choices. [See the spells behind the change](docs/team-analysis.md#how-much-does-one-match-matter). The simulator keeps the full team record.
 
 ## A decision you can check
 
@@ -105,7 +105,7 @@ If you change the simulator or its input data, run `python -m analytics.chase_ba
 
 Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and bundles the stylesheet, stadium artwork and licensed fonts into one HTML file in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
 
-The same build regenerates `docs/team-data.js` from [team profiles](analytics/team_profiles.py) and embeds the [simulator](docs/simulator.js) and team controls in the ZIP. Run `node --test tests/simulator.cjs` for the simulation checks.
+The same build regenerates `docs/team-data.js` from [team profiles](analytics/team_profiles.py) and embeds the [simulator](docs/simulator.js), [bowling comparisons](docs/bowling.js) and team controls in the ZIP. Run `node --test tests/simulator.cjs tests/bowling.cjs` for both sets of checks.
 
 Use the palette icon to switch between Floodlights, Sunset and Day match without changing the selected players. The browser remembers the theme when local storage is available. The page serves [Inter](docs/assets/inter-LICENSE.txt) and [Barlow Condensed](docs/assets/barlow-LICENSE.txt) locally from [Fontsource](https://fontsource.org/). The ZIP includes both font licenses.
 

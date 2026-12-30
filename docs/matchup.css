@@ -569,6 +569,22 @@ footer span { margin-right: auto }
 #bowlingLeaders strong { display: block; font-size: 19px; color: var(--a) }
 #bowlingLeaders #wicketLead { color: var(--b) }
 #bowlingWarning { margin: 14px 0 }
+#bowlingCheck { margin: -6px 0 10px; border-block: 1px solid var(--line) }
+#bowlingCheck[open] { padding-bottom: 14px }
+#bowlingCheck summary { text-align: left; padding-block: 10px }
+#bowlingImpact { display: inline-block; font-weight: 500; color: var(--a); margin-left: 6px }
+.spell-review { display: grid; grid-template-columns: 330px 1fr; align-items: center; gap: 20px; margin: 4px 0 14px }
+.spell-review p { font-size: 14px }
+.spell-review #spellFixture { font-size: 12px }
+#spellEconomy strong { color: var(--a) }
+#spellWickets strong { color: var(--b) }
+#spellWarning { margin-top: 6px }
+#bowlingCheck .scroll { margin-top: 8px }
+#spellTable small { display: block; color: var(--muted); font-size: 11px; font-weight: 450 }
+#spellTable th:first-child, #spellTable td:nth-child(2), #spellTable small { white-space: normal; overflow-wrap: anywhere }
+#spellTable td { font-weight: 650 }
+#spellTable .best-run { color: var(--a) }
+#spellTable .best-wicket { color: var(--b) }
 #selectionHint { margin-bottom: 8px }
 #bowling .scroll { max-height: none; margin-bottom: 12px }
 #bowlerTable label { display: flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer }
@@ -672,6 +688,12 @@ footer span { margin-right: auto }
   #bowlingLeaders { grid-template-columns: 1fr; gap: 8px; margin: 12px 0 }
   #bowlingLeaders div { padding: 10px 12px }
   #bowlingLeaders strong { font-size: 17px }
+  #bowlingImpact { display: block; margin: 3px 0 0 }
+  .spell-review { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  .spell-review p { font-size: 13px }
+  #spellMatch { font-size: 12px }
+  #spellTable th, #spellTable td { padding: 8px 3px; font-size: 11px }
+  #spellTable small { font-size: 10px }
   #bowlerTable th, #bowlerTable td { padding: 8px 3px; font-size: 11px }
   #bowlerTable label { font-size: 11px; min-height: 26px }
   #bowlerTable small { font-size: 10px }
