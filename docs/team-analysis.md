@@ -26,7 +26,7 @@ Dayal conceded fewer runs per over. Hazlewood took wickets more often and delive
 
 Economy is six times runs charged divided by legal balls. Dayal conceded 58 off the bat, five wides and one no-ball for 64 charged runs. A bye and two leg-byes brought the team total off his deliveries to 67. Penalty runs also stay in team totals. Wickets count only bowler dismissals, including a stumping on a wide. Dots require a legal delivery with zero team runs. Rows with no legal balls retain counts and show dashes for rates.
 
-The cutoffs screen short records and do not guarantee a stable ranking. The cards compare unrounded rates, retain ties and require two selected bowlers meeting both minimums. Smaller samples remain visible in the table. Unticking bowlers changes only this comparison. The simulator draws from the full team record. Changing teams, season, innings or phase restores all qualifying bowlers.
+The cutoffs screen short records and do not guarantee a stable ranking. The cards compare unrounded rates, retain ties and require two selected bowlers meeting both minimums. Smaller samples remain visible in the table. Unticking a bowler also removes that option for a simulated over when the defending team and phase match. The team mix still uses all its deliveries. Changing teams, season, innings or phase restores all qualifying bowlers.
 
 ### How much does one match matter?
 
@@ -43,6 +43,32 @@ The three bowlers appeared in **seven distinct matches** in this phase. Leaving 
 The check keeps the original shortlist fixed, removes every selected bowler’s contribution to that fixture and recalculates rates from the remaining totals. A change includes a new tie, a broken tie or the loss of all credited wickets. A bowler with no legal balls left makes the check inconclusive. The dashboard flags remaining samples below the original cutoffs. For example, [omitting 3 May](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death&omitMatch=1473489#bowling) leaves Dayal with only 23 legal balls. This describes dependence on specific matches. It cannot isolate the effects of opponents, fields or match pressure.
 
 The [Python tests](../tests/test_team_profiles.py) reconcile each spell with the raw deliveries. The [browser calculation tests](../tests/bowling.cjs) independently add up the remaining spells in all 6,646 checks across the default shortlists. Run `node --test tests/bowling.cjs` from the repository root.
+
+## Who bowls the next over?
+
+[Choose a bowler for Bengaluru](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191&runs=178&wickets=5&balls=114&bowler=B+Kumar#simulator). Punjab are 178/5 after 19 overs and need 191 to win. This is a hypothetical score. With the 2025 season and seed 2025, the same 5,000 trial sequences give the following results.
+
+| Bowler for over 20 | Legal balls / matches | Bengaluru wins | Ties | Punjab wins | Bengaluru win share | Change vs team mix |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Team mix | 184 / 7 | 2,868 | 343 | 1,789 | 57.36% | — |
+| B Kumar | 48 / 6 | 2,666 | 364 | 1,970 | 53.32% | −4.04 points |
+| JR Hazlewood | 47 / 5 | 2,744 | 342 | 1,914 | 54.88% | −2.48 points |
+| Yash Dayal | 35 / 5 | 2,898 | 326 | 1,776 | 57.96% | +0.60 points |
+
+**How much weight should Dayal’s lead carry?** His advantage is smaller than the estimated simulation error of 0.89 percentage points. An independent calculation that sums all possible finishes under this model gives 57.56% for Dayal and 57.69% for the team mix. The order reverses. I’d treat them as close, then check the batters, the previous bowler and each player’s overs remaining.
+
+**Try another situation.** Choose **Chase a target**. The list uses the defending team’s second-innings records in the phase of the next complete over, with at least 24 legal balls across three matches. At 15.0 the choice applies to over 16. At 15.2 the team mix finishes that over and the choice applies to over 17 if the chase is still alive. From 19.1 onwards no new over can start. Wides and no-balls count toward the score without using up a legal ball. At six legal balls the team mix resumes.
+
+**How the decision enters the model.** The batting half of the [simulator](simulator.js) stays the same. Let D be the usual league-smoothed distribution for the defending side. For a bowler with N recorded deliveries in this phase, replace the bowling half for one over with `(bowler event counts + 60 × D) / (N + 60)`. The 60-event weight is a modelling choice that limits the influence of short samples. Dayal’s 37 deliveries account for 37/97 of that bowling half. We use the actual team score and wickets on those deliveries, including byes and run-outs. In his case that gives 67 runs and four team wickets, compared with 64 runs charged and three wickets credited to him.
+
+**Uncertainty.** Each paired trial uses the same seed and random draws by delivery index. A different number of illegal deliveries can shift the draw used at a later legal ball. The displayed change averages the difference between two defending-win indicators. The standard error is the sample standard deviation of those differences divided by the square root of 5,000. We flag gaps within two standard errors. This describes sampling noise only. Player records are small, include all opponents and cover the entire season. The [earlier-date replay](#testing-the-last-five-overs) tests team and league models only. The bowler option has no demonstrated predictive accuracy or causal interpretation.
+
+The [delivery tests](../tests/test_team_profiles.py) verify the individual event counts. The [next-over tests](../tests/next_over.cjs) reproduce the table and compare 50,000 trials per option with exact enumeration for this final over.
+
+```bash
+python -m unittest discover -s tests -p 'test_team_profiles.py'
+node --test tests/next_over.cjs
+```
 
 ## A controlled chase
 
@@ -72,7 +98,7 @@ The real chase added 65 runs for three wickets and ended at **184/7**, six runs 
 
 The three targets use the same draws with seed 2025. Each trial starts at the supplied score. The overs already played are fixed. The first trial for 191 ends at 180/8. The simulation samples the full season, including the final, so **7.1% describes simulated finishes only**. The tests below use only records available before each match date.
 
-For a different situation, select **Chase a target** and enter the winning score, current runs, wickets lost and overs played. In cricket notation 15.2 means 92 legal balls, leaving 28. Shared links store the legal ball count. **Start at 0/0** clears the starting score, wickets and overs while keeping the target. A tenth wicket, the 120th legal ball or reaching the target ends play. Fewer wickets in hand can shorten a trial, but the model keeps the same delivery distribution within a phase. It cannot estimate a specific bowler’s impact.
+For a different situation, select **Chase a target** and enter the winning score, current runs, wickets lost and overs played. In cricket notation 15.2 means 92 legal balls, leaving 28. Shared links store the legal ball count. **Start at 0/0** clears the starting score, wickets and overs while keeping the target. A tenth wicket, the 120th legal ball or reaching the target ends play. Fewer wickets in hand can shorten a trial, but wickets in hand do not alter the delivery distribution. Choosing a bowler changes the bowling record for one over only.
 
 ## Which over changed the chase?
 
@@ -150,7 +176,7 @@ python -m analytics.simulator_backtest
 - [Team profiles](../analytics/team_profiles.py) group regulation deliveries by season, batting or bowling side, innings and phase. A delivery records team runs (including extras), whether the ball is legal, and whether a team wicket fell. These outcomes stay together. Run-outs and retired out count. Retired hurt does not. A dot is a legal delivery with zero team runs.
 - [The simulator](simulator.js) draws each delivery independently. Let `L(e)` be the share of league deliveries with outcome `e` in this season, innings and phase. For each side use `(count(e) + 120 × L(e)) / (deliveries + 120)`, then average the two sides with equal weights. This adds the equivalent of 120 **recorded events**, including illegal balls, to each sample. A missing team phase uses the league distribution. The smoothing weight is a heuristic.
 - Overs advance on legal balls. Wides and no-balls still add runs. An innings ends at 10 wickets, 120 legal balls or a winning score. Ties stand. The chart records cumulative runs after each over and at a partial finish.
-- Shortened games contribute recorded balls to their usual phases. The simulation always allows 20 overs per side. It has no player selection, venue effects, free-hit state, rain adjustments or response to the required rate. The season includes the final. These frequencies have **no demonstrated predictive calibration**. They are separate from the held-out [model experiments](evaluation.md).
+- Shortened games contribute recorded balls to their usual phases. The simulation always allows 20 overs per side. It has no lineup or bowler-quota checks, venue effects, free-hit state, rain adjustments or response to the required rate. The season includes the final. These frequencies have **no demonstrated predictive calibration**. They are separate from the held-out [model experiments](evaluation.md).
 
 ## Reproduce the numbers
 

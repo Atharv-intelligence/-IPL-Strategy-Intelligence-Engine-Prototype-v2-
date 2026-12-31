@@ -2,6 +2,7 @@
 const IPLSimulator = (() => {
   "use strict";
   const PRIOR = 120;
+  const PLAYER_PRIOR = 60;
   const STREAM_SIZE = 1024;
   const FROM_ZERO = {runs: 0, wickets: 0, balls: 0};
 
@@ -15,7 +16,7 @@ const IPLSimulator = (() => {
     return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
   }
 
-  function sampler(batting, bowling, league) {
+  function sampler(batting, bowling, league, player = []) {
     const count = rows => rows.reduce((sum, row) => sum + row[3], 0);
     const total = count(league);
     if (!total) throw new RangeError("Missing league deliveries for this innings and phase.");
@@ -23,7 +24,10 @@ const IPLSimulator = (() => {
     // Each side gets half the weight after adding PRIOR delivery events
     // distributed like the league. An empty team phase uses only the league.
     const batWeight = 0.5 / (count(batting) + PRIOR);
-    const bowlWeight = 0.5 / (count(bowling) + PRIOR);
+    // For a chosen over, blend the bowler's delivery history with 60
+    // events from the usual smoothed defence. The batting half stays fixed.
+    const playerWeight = 0.5 / (count(player) + PLAYER_PRIOR);
+    const bowlWeight = PLAYER_PRIOR * playerWeight / (count(bowling) + PRIOR);
     const events = [];
     function add(rows, weight) {
       for (const [runs, legal, wicket, n] of rows) {
@@ -33,6 +37,7 @@ const IPLSimulator = (() => {
     add(batting, batWeight);
     add(bowling, bowlWeight);
     add(league, PRIOR * (batWeight + bowlWeight) / total);
+    add(player, playerWeight);
 
     // Most common outcomes first for shorter searches in the simulation loop.
     events.sort((a, b) => b.mass - a.mass);
@@ -59,7 +64,30 @@ const IPLSimulator = (() => {
   // Completed legal balls determine the phase of the next delivery.
   const phaseIndex = balls => balls < 36 ? 0 : balls < 90 ? 1 : 2;
 
-  function play(phases, target, seed, stream, record, initial = FROM_ZERO) {
+  // A captain cannot replace the bowler partway through an ordinary over.
+  function nextOver(season, defending, balls) {
+    if (!Number.isInteger(balls) || balls < 0 || balls > 120) throw new RangeError("Invalid legal ball count.");
+    const from = 6 * Math.ceil(balls / 6);
+    if (from >= 120) return null;
+    const phase = phaseIndex(from);
+    const records = season.teams[defending].bowlers?.[1]?.[phase] ?? [];
+    return {from, number: from / 6 + 1, phase, records};
+  }
+
+  function overPlan(season, first, second, start, bowler) {
+    const over = nextOver(season, first, start?.balls ?? 0);
+    const player = over?.records.find(p => p.name === bowler);
+    if (!player?.events?.length || !player.balls ||
+        player.events.reduce((n, e) => n + e[1] * e[3], 0) !== player.balls) {
+      throw new RangeError("Choose a defending bowler with a record for the next full over.");
+    }
+    const {from, phase} = over;
+    const sample = sampler(season.teams[second].bat[1][phase].events,
+      season.teams[first].bowl[1][phase].events, season.league[1][phase].events, player.events);
+    return {from, sample};
+  }
+
+  function play(phases, target, seed, stream, record, initial = FROM_ZERO, plan) {
     let {runs, wickets, balls} = initial;
     const overs = record ? [] : null;
     // The input score anchors the chart. Only subsequent deliveries are sampled.
@@ -67,7 +95,8 @@ const IPLSimulator = (() => {
     const start = stream * STREAM_SIZE;
     for (let i = 0; i < STREAM_SIZE; i++) {
       const draw = uniform(seed, start + i);
-      const event = phases[phaseIndex(balls)](draw);
+      const useBowler = plan && balls >= plan.from && balls < plan.from + 6;
+      const event = (useBowler ? plan.sample : phases[phaseIndex(balls)])(draw);
       balls += event.legal;
       runs += event.runs;
       // Once the winning run scores, a later run-out cannot change the chase.
@@ -87,7 +116,7 @@ const IPLSimulator = (() => {
     }
   }
 
-  function simulate(season, first, second, {seed = 2025, trials = 5000, target = null, start} = {}) {
+  function simulate(season, first, second, {seed = 2025, trials = 5000, target = null, start, bowler = null} = {}) {
     if (!season?.teams || first === second ||
         !Object.hasOwn(season.teams, first) || !Object.hasOwn(season.teams, second)) {
       throw new RangeError("Choose two different teams from this season.");
@@ -108,19 +137,30 @@ const IPLSimulator = (() => {
       }
     }
 
+    if (bowler !== null && target === null) throw new RangeError("Choose a bowler in chase mode.");
+    const plan = bowler === null ? null : overPlan(season, first, second, start, bowler);
     const opening = target === null ? prepare(season, first, second, 0) : null;
     const chasing = prepare(season, second, first, 1);
-    return runTrials(opening, chasing, seed, trials, target, start);
+    return runTrials(opening, chasing, seed, trials, target, start, plan);
   }
 
-  function runTrials(opening, chasing, seed, trials, target, start) {
+  function runTrials(opening, chasing, seed, trials, target, start, plan) {
     let firstWins = 0, secondWins = 0, ties = 0, sample;
+    let baselineWins = 0, changed = 0;
     const totals = [];
     for (let trial = 0; trial < trials; trial++) {
       const card = opening ? play(opening, Infinity, seed, trial * 2, trial === 0) : null;
       if (card) totals.push(card.runs);
       const goal = target ?? (card.runs + 1);
-      const chase = play(chasing, goal, seed, trial * 2 + 1, trial === 0, start);
+      const chase = play(chasing, goal, seed, trial * 2 + 1, trial === 0, start, plan);
+      if (plan) {
+        // Replay the original team mix with the same per-trial random draws.
+        // A tie counts as neither a defensive win nor a successful chase.
+        const baseline = play(chasing, goal, seed, trial * 2 + 1, false, start);
+        const defended = baseline.runs < goal - 1;
+        if (defended) baselineWins++;
+        if (defended !== (chase.runs < goal - 1)) changed++;
+      }
       if (chase.runs >= goal) secondWins++;
       else if (chase.runs === goal - 1) ties++;
       else firstWins++;
@@ -128,7 +168,14 @@ const IPLSimulator = (() => {
     }
     totals.sort((a, b) => a - b);
     const scores = opening ? [10, 50, 90].map(p => totals[Math.ceil(trials * p / 100) - 1]) : null;
-    return {firstWins, secondWins, ties, scores, sample};
+    const result = {firstWins, secondWins, ties, scores, sample};
+    if (plan) {
+      // Per-pair difference D is -1, 0 or 1, so sum(D²) = changed.
+      const delta = (firstWins - baselineWins) / trials;
+      const se = trials > 1 ? Math.sqrt(Math.max(0, changed / trials - delta * delta) / (trials - 1)) : null;
+      result.comparison = {baselineWins, delta, se};
+    }
+    return result;
   }
 
   // For the historical replay, only second-innings events from overs 16–20
@@ -168,7 +215,7 @@ const IPLSimulator = (() => {
     });
   }
 
-  return {simulate, phaseIndex, replayChase};
+  return {simulate, phaseIndex, replayChase, nextOver};
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = IPLSimulator;

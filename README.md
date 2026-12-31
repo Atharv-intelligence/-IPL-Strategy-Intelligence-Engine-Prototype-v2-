@@ -12,6 +12,12 @@ The browser demo needs no login. For offline use, unzip the download and open `i
 
 ![In overs 7–15 Kohli scored at 104.48 against Jadeja and 136.56 against Mishra. His overall rate for these overs was 124.87.](docs/kohli-middle-overs.svg)
 
+## Who bowls the last over?
+
+[Take the captain’s decision](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191&runs=178&wickets=5&balls=114&bowler=B+Kumar#simulator). In this hypothetical 2025 chase, Punjab need 13 off six against Bengaluru. Pick **B Kumar**, **JR Hazlewood** or **Yash Dayal** and open **Compare bowling choices**. Each selection changes just one over in 5,000 simulated chases.
+
+With seed 2025, Bengaluru won **57.36%** using the team mix and **53.32%** with Kumar. Dayal’s **57.96%** is close enough to the team mix that the difference could be simulation noise. Check that the bowler is available and has overs left. [See the model, samples and independent probability check](docs/team-analysis.md#who-bowls-the-next-over).
+
 ## Which over changed the chase?
 
 [Replay Rajasthan’s chase against Bengaluru](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck). Select overs **18** and **19**. Rajasthan went from needing 18 off 12 to needing 17 off six. Its share of successful team simulations fell from **69.44% to 12.86%** after a one-run, two-wicket over. That was the largest change between consecutive over-end estimates in the 55 chases tested.
@@ -26,7 +32,7 @@ With the default seed, [Punjab reached 191](https://atharv-intelligence.github.i
 
 [Resume the 2025 final after 15 overs](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191&runs=119&wickets=4&balls=90#simulator). At **119/4**, Punjab needed **72 from 30 balls**. Compare the actual 184/7 with one simulated finish, then change the score or wickets lost. **Review RCB bowlers for over 16** opens the defending side’s records for that phase. [See the assumptions and counts](docs/team-analysis.md#the-last-five-overs-of-the-2025-final).
 
-Choose **Copy scenario link** to reopen the same teams, batting order, season, target, starting score, wickets, overs, random seed, phase chart and bowling selections. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
+Choose **Copy scenario link** to reopen the same teams, batting order, season, target, starting score, wickets, overs, random seed, phase chart, shortlist and next bowler. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
 
 The simulator samples historical deliveries and holds the scoring process fixed as the target changes. In a [replay of 61 matches using only earlier dates](docs/team-analysis.md#how-well-did-the-score-ranges-hold-up), the simple historical median estimated first-innings scores slightly better. The simulation helps compare scenarios. Its win shares have no demonstrated predictive calibration.
 
@@ -36,7 +42,7 @@ The simulator samples historical deliveries and holds the scoring process fixed 
 
 [Compare Bengaluru’s 2025 death bowlers when defending](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death#bowling). Among bowlers with at least 24 legal balls across three or more matches, **Yash Dayal** had the lowest economy (10.97) and **JR Hazlewood** took the most wickets per 100 balls (10.64). Each bowled in five matches. These records cover all opponents.
 
-[Leave out the Rajasthan match](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death&omitMatch=1473479#bowling) and **B Kumar leads both measures**. At least one leader changes in four of seven checks. Untick unavailable bowlers, inspect a different match and use **Copy bowling link** to save both choices. [See the spells behind the change](docs/team-analysis.md#how-much-does-one-match-matter). The simulator keeps the full team record.
+[Leave out the Rajasthan match](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death&omitMatch=1473479#bowling) and **B Kumar leads both measures**. At least one leader changes in four of seven checks. Untick unavailable bowlers, inspect a different match and use **Copy bowling link** to save both choices. [See the spells behind the change](docs/team-analysis.md#how-much-does-one-match-matter). Excluding a fixture changes the bowling comparison only. The simulator retains the full season.
 
 ## A decision you can check
 
@@ -115,7 +121,7 @@ If you change the simulator or its input data, run `python -m analytics.chase_ba
 
 Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and bundles the stylesheet, stadium artwork and licensed fonts into one HTML file in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
 
-The same build regenerates `docs/team-data.js` from [team profiles](analytics/team_profiles.py) and embeds the [simulator](docs/simulator.js), [bowling comparisons](docs/bowling.js) and team controls in the ZIP. Run `node --test tests/simulator.cjs tests/bowling.cjs` for both sets of checks.
+The same build regenerates `docs/team-data.js` from [team profiles](analytics/team_profiles.py) and embeds the [simulator](docs/simulator.js), [bowling comparisons](docs/bowling.js) and team controls in the ZIP. Run `node --test tests/simulator.cjs tests/bowling.cjs tests/next_over.cjs` to check the simulator and bowling decisions.
 
 Use the palette icon to switch between Floodlights, Sunset and Day match without changing the selected players. The browser remembers the theme when local storage is available. The page serves [Inter](docs/assets/inter-LICENSE.txt) and [Barlow Condensed](docs/assets/barlow-LICENSE.txt) locally from [Fontsource](https://fontsource.org/). The ZIP includes both font licenses.
 

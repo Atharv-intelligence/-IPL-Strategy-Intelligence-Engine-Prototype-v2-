@@ -51,6 +51,13 @@ class TestTeamAccounting(TestCase):
             dict(name="Q", matches=1, balls=2, runs=0, wickets=0, dots=1, games=[[1, 2, 0, 0]]),
         ])
         self.assertEqual(options[1], [[], [], []])
+        # Move the same spells to a chase. A wide-only spell still has one
+        # recorded outcome, and a run-out costs the team a wicket.
+        chase = export_profiles(deliveries.assign(inning=2), matches)["2025"]
+        q, p = chase["teams"]["B"]["bowlers"][1][0]
+        self.assertEqual((p["balls"], p["events"]), (0, [[1, 0, 1, 1]]))
+        self.assertEqual((q["runs"], q["wickets"]), (5, 0))
+        self.assertEqual(q["events"], [[0, 1, 0, 1], [0, 1, 1, 1], [2, 1, 0, 1], [5, 0, 0, 1]])
         with self.assertRaisesRegex(ValueError, "Missing bowler"):
             export_profiles(deliveries.assign(bowler=None), matches)
 
@@ -88,13 +95,16 @@ class TestTeamProfiles(TestCase):
         events = defaultdict(Counter)
         games = defaultdict(set)
         options = defaultdict(lambda: defaultdict(lambda: defaultdict(Counter)))
+        defending = defaultdict(Counter)
         for row in self.deliveries.itertuples(index=False):
             if row.is_super_over:
                 continue
             phase = 0 if row.over <= 6 else 1 if row.over <= 15 else 2
-            wicket = pd.notna(row.player_dismissed) and row.dismissal_kind != "retired hurt"
+            wicket = pd.notna(row.player_dismissed) and row.dismissal_kind not in ("retired hurt", "retired not out")
             event = (row.total_runs, int(not (row.wide_runs or row.noball_runs)), int(wicket))
             side = (years[row.match_id], row.bowling_team, row.inning - 1, phase)
+            if row.inning == 2:
+                defending[side, row.bowler][event] += 1
             counts = options[side][row.bowler][row.match_id]
             counts["balls"] += event[1]
             counts["runs"] += row.batsman_runs + row.wide_runs + row.noball_runs
@@ -107,6 +117,8 @@ class TestTeamProfiles(TestCase):
                 events[key][event] += 1
                 games[key].add(row.match_id)
 
+        self.assertEqual(len(defending), 4303)
+        self.assertEqual(sum(sum(h.values()) for h in defending.values()), 133903)
         for year, season in self.profiles.items():
             fixtures = self.matches.loc[self.matches.season.eq(int(year))]
             self.assertEqual(season["fixtures"], {
@@ -125,7 +137,11 @@ class TestTeamProfiles(TestCase):
                             for match_id, spell in sorted(spells.items()):
                                 totals.update(spell)
                                 detail.append([match_id, spell["balls"], spell["runs"], spell["wickets"]])
-                            expected.append(dict(name=bowler, matches=len(spells), games=detail, **totals))
+                            record = dict(name=bowler, matches=len(spells), games=detail, **totals)
+                            if i == 1:
+                                hist = defending.pop((key, bowler))
+                                record["events"] = [[*e, n] for e, n in sorted(hist.items())]
+                            expected.append(record)
                         expected.sort(key=lambda x: (-x["balls"], x["name"]))
                         self.assertEqual(records, expected, key)
             for name, role, innings in groups:
@@ -137,6 +153,7 @@ class TestTeamProfiles(TestCase):
                         self.assertEqual(profile["matches"], len(games[key]), key)
         self.assertFalse(events)
         self.assertFalse(options)
+        self.assertFalse(defending)
 
     def test_2025_bengaluru_batting_first_then_defending_against_punjab(self):
         teams = self.profiles["2025"]["teams"]
@@ -154,8 +171,13 @@ class TestTeamProfiles(TestCase):
         self.assertIn(dict(name="Yash Dayal", matches=5, balls=35, runs=64, wickets=3, dots=6, games=[
             [1473458, 6, 11, 0], [1473461, 5, 23, 0], [1473479, 6, 4, 1],
             [1473489, 12, 23, 1], [1473511, 6, 3, 1],
+        ], events=[
+            [0, 1, 0, 3], [0, 1, 1, 3], [1, 1, 0, 18], [1, 1, 1, 1], [2, 1, 0, 5],
+            [4, 1, 0, 2], [5, 0, 0, 1], [6, 1, 0, 3], [7, 0, 0, 1],
         ]), death)
         self.assertIn(dict(name="JR Hazlewood", matches=5, balls=47, runs=89, wickets=5, dots=19, games=[
             [1473445, 12, 15, 1], [1473451, 5, 20, 0], [1473458, 6, 9, 1],
             [1473479, 12, 7, 3], [1473511, 12, 38, 0],
+        ], events=[
+            [0, 1, 0, 14], [0, 1, 1, 5], [1, 0, 0, 2], [1, 1, 0, 14], [4, 1, 0, 5], [6, 1, 0, 9],
         ]), death)

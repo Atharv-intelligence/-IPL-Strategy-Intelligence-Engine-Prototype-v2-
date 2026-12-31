@@ -23,19 +23,24 @@ def _empty_grid():
     return [[_profile(0, []) for _ in PHASES] for _ in (1, 2)]
 
 
+def _histograms(data, keys):
+    """Use the same ordered team outcomes for team and individual simulations."""
+    event_fields = ["total_runs", "legal", "team_wicket"]
+    counts = data.groupby(keys + event_fields, sort=True).size().reset_index(name="count")
+    histogram = counts[event_fields + ["count"]].to_numpy(dtype=int)
+    for key, positions in counts.groupby(keys, sort=False).indices.items():
+        yield key, histogram[positions].tolist()
+
+
 def _fill(data, result, team_field=None, role=None):
     keys = ["season", "inning", "phase"]
     if team_field:
         keys.append(team_field)
     matches = data.groupby(keys)["match_id"].nunique()
-    event_fields = ["total_runs", "legal", "team_wicket"]
-    counts = data.groupby(keys + event_fields, sort=True).size().reset_index(name="count")
-    histogram = counts[event_fields + ["count"]].to_numpy(dtype=int)
-    for key, positions in counts.groupby(keys, sort=False).indices.items():
+    for key, events in _histograms(data, keys):
         season, inning, phase, *team = key
         season_data = result[str(season)]
         grid = season_data["teams"][team[0]][role] if team_field else season_data["league"]
-        events = histogram[positions].tolist()
         grid[inning - 1][PHASES.index(phase)] = _profile(int(matches[key]), events)
 
 
@@ -81,12 +86,18 @@ def export_profiles(deliveries, matches):
         matches=("match_id", "size"), balls=("balls", "sum"), runs=("runs", "sum"),
         wickets=("wickets", "sum"), dots=("dots", "sum"), games=("games", list),
     ).sort_values(["balls", "bowler"], ascending=[False, True])
+    # Simulating a chase needs the effect on the scoreboard, including byes
+    # and run-outs. Keep charged runs and credited wickets for the comparison.
+    defending = dict(_histograms(data.loc[data.inning.eq(2)], keys))
     for row in records.itertuples(index=False):
         grid = result[str(row.season)]["teams"][row.bowling_team]["bowlers"]
-        grid[row.inning - 1][PHASES.index(row.phase)].append({
+        record = {
             "name": row.bowler, "matches": row.matches, "balls": row.balls,
             "runs": row.runs, "wickets": row.wickets, "dots": row.dots, "games": row.games,
-        })
+        }
+        if row.inning == 2:
+            record["events"] = defending[row.season, row.bowling_team, row.inning, row.phase, row.bowler]
+        grid[row.inning - 1][PHASES.index(row.phase)].append(record)
     return result
 
 

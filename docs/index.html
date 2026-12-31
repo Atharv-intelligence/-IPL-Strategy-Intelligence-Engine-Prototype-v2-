@@ -219,6 +219,7 @@
           <button id="targetChase" aria-pressed="false">Chase a target</button>
         </div>
         <div class="line chase-presets">
+          <button class="link" id="tryCaptain" type="button">Pick RCB’s last bowler · 13 off 6</button>
           <button class="link" id="replayFinal" type="button">Try the 2025 final after 15 overs</button>
           <button class="link" id="freshChase" type="button" hidden>Start at 0/0</button>
         </div>
@@ -235,6 +236,25 @@
         <p id="simError" role="alert" hidden></p>
         <p id="scenarioWarning" role="alert" hidden>This link has invalid settings. Showing the default 2025 match.</p>
         <div id="simulation">
+          <section id="overChoice" aria-labelledby="overTitle" hidden>
+            <label for="overBowler" id="overTitle">Next over</label>
+            <select id="overBowler" aria-describedby="overHint"></select>
+            <p class="team-caption" id="overHint"></p>
+            <div id="overDelta" role="status" hidden>
+              <div class="line"><strong id="overShift"></strong><span id="overPoints"></span></div>
+              <div class="over-shares">
+                <div>Team mix<strong id="overBaseline"></strong></div>
+                <div><span id="overName"></span><strong id="overEstimate"></strong></div>
+              </div>
+              <p id="overEvidence"></p>
+              <p id="overNoise" class="team-caption"></p>
+            </div>
+            <details id="overCompare">
+              <summary>Compare bowling choices</summary>
+              <div class="scroll"><table id="overTable" aria-label="Simulated wins and ties by next bowler"></table></div>
+              <p class="team-caption">All options use the same starting score and seed. Only the selected over changes. The team mix is the full-season reference.</p>
+            </details>
+          </section>
           <p class="team-caption" id="simCaption"></p>
           <p class="team-caption" id="finalContext" hidden>2025 final · The chart compares one simulated finish with the actual chase. The simulation uses the whole season, including this final.</p>
           <div id="outcome" aria-live="polite" aria-atomic="true"></div>
@@ -315,7 +335,7 @@
         <a id="replaySpell" href="#chaseCheck" hidden>Replay this chase from over 15 ↓</a>
         <p class="team-caption">Each check removes one fixture from every selected bowler’s record in this phase. The shortlist stays fixed. Ties count as a change if the leaders differ. The cards above and simulator keep the full data.</p>
       </details>
-      <p class="team-caption" id="selectionHint">Untick unavailable bowlers. Changing teams, innings, season or phase resets the list.</p>
+      <p class="team-caption" id="selectionHint">Untick unavailable bowlers to exclude them from this comparison and the matching next-over choices. Changing teams, innings, season or phase resets the list.</p>
       <div class="scroll">
         <table aria-label="Bowling records by legal balls bowled" id="bowlerTable">
           <thead><tr><th>Bowler</th><th>Economy</th><th>Wkts/100</th><th>Dot %</th></tr></thead>
@@ -323,7 +343,7 @@
         </table>
       </div>
       <p class="team-caption">Economy counts runs off the bat, wides and no-balls per six legal balls. Wickets exclude run-outs. Dots are legal balls with no team runs. A dash means no legal balls.</p>
-      <p class="team-caption">These records show past usage. Check the playing XI and overs remaining before making a decision. The simulator always uses team totals.</p>
+      <p class="team-caption">These records show past usage. Check the playing XI, the previous bowler and overs remaining before making a decision. In chase mode you can choose a bowler for one over.</p>
       <div class="line sim-controls">
         <a class="link" href="#teamSetup">Change teams or season ↑</a>
         <button id="copyBowling" type="button">Copy bowling link</button>
@@ -391,6 +411,8 @@
     </section>
     <details id="teamMethod" class="panel">
       <summary>How the analysis and simulation work</summary>
+      <p>In chase mode you can assign the next complete over to a bowler with at least 24 legal balls across three matches in that phase while defending. The simulator blends the bowler’s deliveries with 60 events from the team’s usual smoothed bowling record. The batting half stays fixed. Byes, run-outs, wides and no-balls affect the simulated score as recorded. The comparison assumes the bowler is available, has overs left and can legally bowl next. It uses the whole season and cannot isolate the bowler’s individual impact.</p>
+      <p>The displayed change compares the defending side’s simulated win share with the team mix. The simulation error measures random variation in paired trials. It excludes uncertainty from limited records and model assumptions. The historical replay uses its original team and league models.</p>
       <p>Each team’s record covers all opponents in the chosen season, innings and phase. The vertical marker shows the league rate. Runs per over use six legal balls. Wicket and dot rates use 100 legal balls. Super Overs are excluded. Shortened matches keep their recorded deliveries and the usual phase boundaries.</p>
       <p>The phase to review has the highest average of the batting run rate and the opponent’s runs conceded per over, relative to that phase’s league rate. Both sides need at least three matches and 60 legal balls in a phase for this comparison. These are practical cutoffs for small samples.</p>
       <p>Each simulated delivery samples runs, legality and wicket together. The batting and bowling records get equal weight after each is blended with 120 delivery events drawn proportionally from the season’s league record for that innings and phase. That smoothing weight is a modelling choice. Smaller samples rely more on the league.</p>

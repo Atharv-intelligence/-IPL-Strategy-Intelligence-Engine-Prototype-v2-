@@ -6,6 +6,7 @@
   const trials = 5000;
   const first = el("batFirst"), second = el("chasing"), year = el("teamSeason");
   const target = el("targetRuns");
+  const picker = el("overBowler");
   const current = el("chaseRuns"), lost = el("chaseWickets"), played = el("chaseOvers");
   const final = teamSeasons["2025"].finalChase;
   const phase = el("bowlingPhase");
@@ -25,7 +26,7 @@
     if (names.includes(value)) select.value = value;
   }
 
-  function populate(a, b, exclusions = []) {
+  function populate(a, b, exclusions = [], requested = "") {
     const names = Object.keys(season().teams);
     // Keep the franchise selected across a rename without pooling its records.
     const renames = [
@@ -46,7 +47,7 @@
     omitted.clear();
     for (const name of exclusions) omitted.add(name);
     renderPhases();
-    run();
+    run(requested);
   }
 
   const rate = (p, key = "runs") => p.balls ? (key === "runs" ? 6 : 100) * p[key] / p.balls : null;
@@ -257,6 +258,7 @@
           else omitted.add(p.name);
           clearShare();
           compareOptions(records);
+          if (fixed && inning === 1) run();
         };
         label.append(check, p.name);
         heading.append(label);
@@ -352,10 +354,100 @@
         `<tr>${cards.map(s => cells(s.overs[i])).join("")}</tr>`).join("") + "</tbody>";
   }
 
+  function chooseBowler(start, requested) {
+    el("overChoice").hidden = !fixed;
+    if (!fixed) {
+      picker.replaceChildren();
+      return null;
+    }
+    const balls = start?.balls ?? 0;
+    const over = IPLSimulator.nextOver(season(), first.value, balls);
+    const side = code(first.value);
+    const players = over ? over.records.filter(p => eligible(p) &&
+      !(inning === 1 && phase.value === phases[over.phase] && omitted.has(p.name))) : [];
+    const key = [year.value, first.value, over?.number].join("/");
+    const selected = requested ?? (picker.dataset.key === key ? picker.value : "");
+    picker.dataset.key = key;
+    picker.replaceChildren(new Option("Team mix", ""), ...players.map(p => new Option(p.name, p.name)));
+    const player = players.find(p => p.name === selected);
+    if (player) picker.value = player.name;
+    picker.disabled = el("overCompare").hidden = !players.length;
+    el("overTitle").textContent = over ? `${side} bowler for over ${over.number} · ${phases[over.phase]}` : "Final over in progress";
+    const hint = el("overHint");
+    if (!over) {
+      hint.textContent = "No full over remains. The current over continues with the team mix.";
+    } else {
+      const prefix = balls % 6 ? `The team mix finishes over ${over.number - 1}. ` : "";
+      hint.textContent = prefix + (players.length
+        ? "Choose a bowler available to bowl next. Minimum of 24 legal balls across 3 matches in this phase."
+        : `No available bowler meets the 24-ball and 3-match minimum. Using the team mix.`);
+    }
+    return {over, players, player};
+  }
+
+  function showBowlerComparison(choice, result, goal, simulate) {
+    const {player, players} = choice;
+    const side = code(first.value);
+    const share = n => (100 * n / trials).toFixed(2) + "%";
+    const count = events => events.reduce((sum, e) => sum + e[3], 0);
+    el("overDelta").hidden = !player;
+    if (player) {
+      const {baselineWins, delta, se} = result.comparison;
+      el("overShift").textContent = `${side} simulated win share`;
+      el("overBaseline").textContent = share(baselineWins);
+      el("overName").textContent = player.name;
+      el("overEstimate").textContent = share(result.firstWins);
+      el("overPoints").textContent = `${delta > 0 ? "+" : ""}${(100 * delta).toFixed(2)} percentage points`;
+      el("overEvidence").textContent = `${player.balls} legal balls in ${player.matches} matches · ` +
+        `${rate(player).toFixed(2)} economy · ${player.wickets} wickets`;
+      el("overNoise").textContent = `${count(player.events)} deliveries blended with 60 team events. ` +
+        `Standard error of the change · ${(100 * se).toFixed(2)} points. ` +
+        (Math.abs(delta) <= 2 * se ? "This gap may be simulation noise." : "Limited player history adds uncertainty.");
+    }
+
+    // Only sample the other options if the user opens the comparison.
+    const details = el("overCompare");
+    function compare() {
+      if (!details.open || details.hidden) return;
+      const table = el("overTable");
+      table.innerHTML = `<thead><tr><th>Bowler</th><th>${side}</th><th>Tie</th><th>${code(second.value)}</th></tr></thead>`;
+      const body = table.createTBody();
+      for (const p of [null, ...players]) {
+        const name = p?.name ?? "";
+        const active = name === picker.value;
+        const counts = active ? result : simulate(goal, name || null);
+        const row = body.insertRow();
+        if (active) row.setAttribute("aria-current", "true");
+        const th = document.createElement("th");
+        th.scope = "row";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "link";
+        button.textContent = name || "Team mix";
+        button.onclick = () => {
+          picker.value = name;
+          run();
+          picker.focus({preventScroll: true});
+        };
+        th.append(button);
+        if (p) {
+          const sample = document.createElement("small");
+          sample.textContent = `${p.balls} balls · ${p.matches} matches`;
+          th.append(sample);
+        }
+        row.append(th);
+        for (const n of [counts.firstWins, counts.ties, counts.secondWins]) row.insertCell().textContent = share(n);
+      }
+    }
+    details.ontoggle = compare;
+    compare();
+  }
+
   function nextOver(start, defending) {
     el("nextOver").hidden = !start;
     if (!start) return;
-    const index = IPLSimulator.phaseIndex(start.balls);
+    const over = IPLSimulator.nextOver(season(), first.value, start.balls);
+    const index = over?.phase ?? IPLSimulator.phaseIndex(start.balls);
     const record = season().teams[first.value].bowl[1][index];
     const history = record.balls
       ? `${rate(record).toFixed(2)} runs conceded per over across ${record.balls} legal balls`
@@ -363,7 +455,7 @@
     el("defenceRecord").textContent = `${defending} defending · Overs ${windows[index]} · ${history}` +
       (small(record) ? " · Small sample" : "");
     const review = el("reviewDefence");
-    review.textContent = `Review ${defending} bowlers for over ${Math.floor(start.balls / 6) + 1} ↓`;
+    review.textContent = `Review ${defending} bowlers for over ${over?.number ?? 20} ↓`;
     review.onclick = () => {
       if (phase.value !== phases[index]) { spellCheck.open = false; omitted.clear(); }
       phase.value = phases[index];
@@ -520,7 +612,7 @@
     el("chaseCheck").hidden = false;
   }
 
-  function run() {
+  function run(requested) {
     clearShare();
     const {start, error} = readChase();
     const valid = !error;
@@ -540,13 +632,17 @@
       el("requiredRate").textContent = `${b} need ${needed} from ${left} ${left === 1 ? "ball" : "balls"} · ` +
         `${(6 * needed / left).toFixed(2)} per over`;
     }
-    const simulate = target => IPLSimulator.simulate(season(), first.value, second.value, {seed, trials, target, start});
+    const choice = chooseBowler(start, requested);
+    const simulate = (target, bowler = choice?.player?.name ?? null) =>
+      IPLSimulator.simulate(season(), first.value, second.value, {seed, trials, target, start, bowler});
     const result = simulate(goal);
+    if (choice) showBowlerComparison(choice, result, goal, simulate);
     const pct = count => (100 * count / trials).toFixed(1) + "%";
     const shares = [[a, result.firstWins, "side-a"], ["Tie", result.ties, "tied"], [b, result.secondWins, "side-b"]];
     el("seedLabel").textContent = `Seed ${seed}`;
     const state = start ? `${start.runs}/${start.wickets} after ${overs(start.balls)} overs` : "20 overs";
     el("simCaption").textContent = fixed ? `${b} chasing ${goal} against ${a} · ${state}` : `${a} batting first · ${b} chasing · 20 overs`;
+    if (choice?.player) el("simCaption").textContent += ` · ${choice.player.name} bowls over ${choice.over.number}`;
     el("outcome").innerHTML = `<div class="shares">` + shares.map(([team, count, cls]) =>
       `<div class="${cls}">${team}<strong>${pct(count)}</strong>${count.toLocaleString("en-GB")} ${team === "Tie" ? "ties" : "wins"}</div>`
     ).join("") + `</div><div class="split-bar" aria-hidden="true">` + shares.map(([, count, cls]) =>
@@ -592,6 +688,10 @@
     if (bowling) url.hash = "bowling";
     const {start, error} = readChase();
     if (fixed && !error) url.searchParams.set("target", target.valueAsNumber);
+    if (fixed && !error && picker.value) {
+      url.searchParams.set("bowler", picker.value);
+      if (!bowling) url.hash = "simulator";
+    }
     if (start) {
       for (const [key, value] of Object.entries(start)) url.searchParams.set(key, value);
       if (!bowling) url.hash = "simulator";
@@ -631,7 +731,8 @@
     const exclusions = params.getAll("out");
     const stateKeys = ["runs", "wickets", "balls"];
     const resumed = stateKeys.some(key => params.has(key));
-    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", "omitMatch", ...stateKeys];
+    const bowler = params.get("bowler");
+    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", "omitMatch", "bowler", ...stateKeys];
     if (!teams || keys.some(key => params.getAll(key).length > 1)
         || (resumed && (goal === null || !stateKeys.every(key => /^\d{1,3}$/.test(params.get(key)))))
         || !phases.includes(windowName)
@@ -652,10 +753,11 @@
     el("phaseMetric").value = metric;
     el("teamEvidence").open = el("overLog").open = false;
     choose(year, seasons, selected);
-    populate(a ?? "Royal Challengers Bengaluru", b ?? "Punjab Kings", exclusions);
+    populate(a ?? "Royal Challengers Bengaluru", b ?? "Punjab Kings", exclusions, bowler ?? "");
     const options = teams[inning ? first.value : second.value].bowlers[inning][phases.indexOf(windowName)];
     const game = params.get("omitMatch");
-    if (omitted.size !== exclusions.length || exclusions.some(name => !options.some(p => eligible(p) && p.name === name))
+    if ((bowler !== null && (!bowler || !fixed || readChase().error || picker.value !== bowler))
+        || omitted.size !== exclusions.length || exclusions.some(name => !options.some(p => eligible(p) && p.name === name))
         || (game !== null && (spellCheck.hidden || ![...fixture.options].some(o => o.value === game)))) {
       restore();
       el("scenarioWarning").hidden = el("bowlingLinkWarning").hidden = false;
@@ -670,19 +772,25 @@
   el("swapTeams").onclick = () => populate(second.value, first.value);
   el("resetTeams").onclick = () => restore();
   el("phaseMetric").onchange = renderPhases;
-  phase.onchange = () => { spellCheck.open = false; omitted.clear(); renderPhases(); };
+  phase.onchange = () => { spellCheck.open = false; omitted.clear(); renderPhases(); if (fixed) run(); };
   function showInning(i) {
     if (i !== inning) { spellCheck.open = false; omitted.clear(); }
     inning = i;
     renderPhases();
+    if (fixed) run();
   }
   for (const [i, id] of ["inningsOne", "inningsTwo"].entries()) {
     el(id).onclick = el(i ? "bowlSecond" : "bowlFirst").onclick = () => showInning(i);
   }
   el("fullMatch").onclick = () => { mode(false); run(); };
-  el("targetChase").onclick = () => { mode(true); showInning(1); run(); };
-  for (const field of [target, current, lost, played]) field.oninput = run;
-  el("freshChase").onclick = () => { setStart(); run(); };
+  el("targetChase").onclick = () => { mode(true); showInning(1); };
+  picker.onchange = () => run();
+  for (const field of [target, current, lost, played]) field.oninput = () => run();
+  el("freshChase").onclick = () => { setStart(); run(""); };
+  el("tryCaptain").onclick = () => restore(new URLSearchParams({
+    season: "2025", first: final.first, second: final.second, target: 191,
+    runs: 178, wickets: 5, balls: 114, bowler: "B Kumar",
+  }));
   el("replayFinal").onclick = () => restore(new URLSearchParams({
     season: "2025", first: final.first, second: final.second, target: final.target, ...final.overs[0],
   }));

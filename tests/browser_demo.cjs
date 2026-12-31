@@ -515,6 +515,70 @@ async function check(browser, width, demo) {
   await page.goto(demo + "?first=Punjab+Kings&second=Punjab+Kings#teams");
   assert.ok(await page.locator("#scenarioWarning").isVisible());
 
+  // The choice affects one complete over, and survives a shared scenario.
+  await page.click("#tryCaptain");
+  const picker = page.locator("#overBowler");
+  await contains("overTitle", "RCB", "over 20", "Death");
+  assert.equal(await picker.inputValue(), "B Kumar");
+  assert.deepEqual(await picker.locator("option").allTextContents(),
+    ["Team mix", "B Kumar", "JR Hazlewood", "Yash Dayal"]);
+  await contains("overDelta", "57.36%", "53.32%", "-4.04 percentage points");
+  await contains("outcome", "2,666 wins", "364 ties", "1,970 wins");
+  await page.click("#overCompare summary");
+  await page.locator("#overTable tbody").waitFor();
+  await contains("overTable", "57.36%", "53.32%", "54.88%", "57.96%");
+  await noOverflow();
+  await page.locator("#overTable button").filter({hasText: "JR Hazlewood"}).click();
+  await contains("overEvidence", "47 legal balls", "5 matches");
+  await contains("outcome", "2,744 wins", "342 ties", "1,914 wins");
+  await select("overBowler", "Yash Dayal");
+  await contains("overNoise", "simulation noise");
+  await contains("outcome", "2,898 wins", "326 ties", "1,776 wins");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+  await page.click("#copyScenario");
+  const captain = new URL(await fallback.inputValue());
+  assert.equal(captain.searchParams.get("bowler"), "Yash Dayal");
+  assert.equal(captain.hash, "#simulator");
+  const sameScore = await snapshot();
+  await page.goto(demo + captain.search + captain.hash);
+  assert.deepEqual(await snapshot(), sameScore);
+  assert.equal(await picker.inputValue(), "Yash Dayal");
+  await select("overBowler", "");
+  assert.ok(await page.locator("#overDelta").isHidden());
+  await contains("outcome", "2,868 wins", "343 ties", "1,789 wins");
+  await select("overBowler", "Yash Dayal");
+  await page.getByRole("checkbox", {name: "Yash Dayal"}).uncheck();
+  assert.equal(await picker.inputValue(), "");
+  assert.equal(await picker.locator("option").count(), 3);
+  await contains("outcome", "2,868 wins");
+  await overs.fill("15.2");
+  await contains("overTitle", "over 17");
+  await contains("overHint", "finishes over 16");
+  await select("overBowler", "B Kumar");
+  await overs.fill("19.1");
+  assert.ok(await picker.isDisabled());
+  await contains("overHint", "No full over");
+  await overs.fill("5.5");
+  await contains("overTitle", "over 7", "Middle");
+  assert.equal(await picker.inputValue(), "");
+  await select("overBowler", "KH Pandya");
+  await page.click("#swapTeams");
+  assert.equal(await picker.inputValue(), "");
+  await page.click("#fullMatch");
+  assert.ok(await page.locator("#overChoice").isHidden());
+  if (width === 390) {
+    for (const query of ["target=191&bowler=Unknown", "bowler=B+Kumar", "target=191&bowler=KH+Pandya",
+                         "target=191&bowler=B+Kumar&bowler=B+Kumar", "target=191&bowler=B+Kumar&runs=170&wickets=4&balls=115",
+                         "target=191&bowler=B+Kumar&out=B+Kumar&phase=Powerplay"]) {
+      await page.goto(demo + "?" + query + "#simulator");
+      assert.ok(await page.locator("#scenarioWarning").isVisible());
+      await contains("outcome", "2,690 wins");
+    }
+    await page.goto(demo + "?season=2022&target=181&first=Sunrisers+Hyderabad&second=Punjab+Kings&runs=150&wickets=7&balls=114#simulator");
+    assert.ok(await picker.isDisabled());
+    await contains("overHint", "No available bowler");
+  }
+
   await page.goto(demo + "?season=2025&innings=2&phase=Death#bowling");
   await contains("bowlingContext", bengaluru, "Second innings", "All opponents");
   await contains("economyLead", "Yash Dayal");
