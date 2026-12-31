@@ -579,7 +579,9 @@
     el("teamLab").hidden = !teams;
     if (teams && !year.options.length) {
       showReplay(teamSeasons["2025"].chaseReplay);
-      restore(new URLSearchParams(location.search));
+      const query = new URLSearchParams(location.search);
+      // Player links use the same phase and innings keys with different options.
+      restore(query.has("batter") ? undefined : query);
     }
     if (!el("playerLab")) return;
     el("playerLab").hidden = el("playerTitle").hidden = teams;

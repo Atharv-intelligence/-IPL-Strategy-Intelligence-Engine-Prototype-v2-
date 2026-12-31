@@ -8,6 +8,8 @@ The explorer covers **1,169 IPL matches from 2008 through 2025**, with 702 batte
 
 The browser demo needs no login. For offline use, unzip the download and open `ipl-matchups.html` with JavaScript enabled.
 
+**Copy matchup link** saves the displayed pair in order, the full shortlist, the ball minimum and the match filters. Open the match log or leave out a match before copying to share that evidence too. Links from the offline file open the public demo. If copying is unavailable, select the link shown below the filters.
+
 ![In overs 7–15 Kohli scored at 104.48 against Jadeja and 136.56 against Mishra. His overall rate for these overs was 124.87.](docs/kohli-middle-overs.svg)
 
 ## What could ten more runs change?
@@ -47,11 +49,11 @@ Select **SR Watson**, **Middle**, both innings and a **24-ball minimum**. Under 
 | A Mishra | 79 | 67 | 12 | 117.91 | 5 | 7.46 |
 | RA Jadeja | 57 | 44 | 6 | 129.55 | 3 | 6.82 |
 
-**Mishra has the lower scoring rate, but removing either of two games reverses the result.** Watson took 17 off seven against Jadeja in match 410. [Leave out that match](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?example=watson#omission) and Jadeja’s figure becomes 40 off 37 (108.11), below Mishra’s 117.91. Leaving out match 533 instead also reverses the order.
+**Mishra has the lower scoring rate, but removing either of two games reverses the result.** Watson took 17 off seven against Jadeja in match 410. [Leave out that match](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?example=watson#omission) and Jadeja’s figure becomes 40 off 37 (108.11), below Mishra’s 117.91. [Leave out match 533](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?batter=SR+Watson&phase=Middle&innings=both&minimum=24&available=A+Mishra&available=RA+Jadeja&a=A+Mishra&b=RA+Jadeja&omit=533#omission) instead and Jadeja’s figure becomes 38 off 33 (115.15).
 
 In the browser, open **What changes without one match?** and select any fixture to see both recalculated rates. The main cards and log keep the original totals.
 
-Add **PP Chawla** to see why the denominator matters. He took three wickets in just 36 balls, but Watson scored 61 runs against him. The shortlist shows the lowest scoring rate and the most dismissals per 100 balls faced, including ties. It lists bowlers below the cutoff separately. The reference still covers all bowlers Watson faced under the match filters.
+[Add PP Chawla](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?batter=SR+Watson&phase=Middle&innings=both&minimum=24&available=A+Mishra&available=RA+Jadeja&available=PP+Chawla&a=A+Mishra&b=RA+Jadeja#players) to compare wicket rates with scoring rates. He took three wickets in just 36 balls, but Watson scored 61 runs against him. The shortlist shows the lowest scoring rate and the most dismissals per 100 balls faced, including ties. It lists bowlers below the cutoff separately. The reference still covers all bowlers Watson faced under the match filters.
 
 ## Run the Streamlit app
 
@@ -74,9 +76,11 @@ If fewer than two bowlers qualify, the browser and Streamlit offer the highest m
 
 [Try the 2025 season at 24 balls](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025), then select **Compare at 20 balls**. Kohli faced 20 balls each from de Silva and Chahal in the middle overs. Both records still carry a small-sample warning.
 
+Streamlit offers **Open this matchup in the public demo** when the browser can reproduce the selection. With multiple seasons or venues selected, the comparison stays in Streamlit.
+
 ### Does the comparison hold in a chase?
 
-Choose **V Kohli**, **Middle**, **Chasing** and a **24-ball minimum**.
+[Open Kohli’s chase comparison](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?batter=V+Kohli&phase=Middle&innings=2&minimum=24&a=RA+Jadeja&b=A+Mishra#players) in the middle overs with a 24-ball minimum.
 Kohli scored 37 from 38 against Jadeja in four matches and 78 from 58
 against Mishra in nine. Expand the match log to see dates, venues and
 dismissals. The reference rate uses all 1,871 runs from 1,475 balls in

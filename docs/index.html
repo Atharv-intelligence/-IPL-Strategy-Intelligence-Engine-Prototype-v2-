@@ -56,7 +56,8 @@
     <a id="teamView" href="#teams">Teams &amp; simulator</a>
   </div>
   <div id="playerLab">
-  <section class="panel filters" aria-label="Match filters">
+  <section id="players" class="panel filters" aria-label="Match filters">
+    <p id="matchupWarning" class="small" role="alert" hidden>This link doesn’t match the available records. Showing the default Kohli comparison.</p>
     <div class="grid">
       <label>Batter<select id="batter"></select></label>
       <label>Match phase<select id="phase">
@@ -90,7 +91,13 @@
         <div id="choices"></div>
       </details>
       <button type="button" id="reset" class="link" aria-label="Reset view"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.3 7"/></svg><span>Reset view</span></button>
+      <button type="button" id="copyMatchup">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg>
+        Copy matchup link
+      </button>
     </div>
+    <p id="matchupStatus" role="status"></p>
+    <input id="matchupUrl" aria-label="Public matchup link" type="text" readonly hidden>
     <p id="excluded" hidden></p>
   </section>
   <section aria-label="Bowler comparison">
@@ -135,9 +142,12 @@
       <div id="leaders" hidden></div>
       <details id="omission" hidden>
         <summary>What changes without one match?</summary>
+        <p id="omitContext"></p>
+        <p id="originalResult"></p>
         <label>Leave out a match<select id="omit"></select></label>
+        <p id="omittedFigures"></p>
         <div id="recalculated" aria-live="polite"></div>
-        <p class="muted">Only the figures here exclude this match. The original pair stays fixed even below the ball cutoff.</p>
+        <p class="muted">Only the recalculated rates exclude this match. The original pair stays fixed even below the ball cutoff. <a href="#players">View the full comparison ↑</a></p>
       </details>
       <details id="evidence">
         <summary>Check the match log</summary>
@@ -518,7 +528,7 @@ function drawTables(eligible, picks) {
     picks.map(row => row.name));
 }
 
-function updateChoices(names) {
+function updateChoices(names, pair) {
   available.clear();
   for (const name of names) available.add(name);
   options("candidate", data.bowlers.filter(name => !available.has(name)), null, "Select a name");
@@ -535,7 +545,7 @@ function updateChoices(names) {
     });
     get("choices").append(remove);
   }
-  refresh();
+  refresh(null, pair);
 }
 
 function smallSample(row) {
@@ -583,12 +593,16 @@ function withoutMatch(row, id) {
   const game = row.games.get(id);
   const runs = row.runs - (game?.runs || 0);
   const balls = row.balls - (game?.balls || 0);
-  return {name: row.name, runs, balls, rate: balls ? 100 * runs / balls : null};
+  return {name: row.name, runs, balls, game, rate: balls ? 100 * runs / balls : null};
 }
 
 function showOmission(check) {
   const output = get("recalculated");
   output.replaceChildren();
+  const removed = [check.a, check.b].filter(row => row.game).map(row =>
+    row.name + " · " + row.game.runs + " off " + row.game.balls
+  );
+  get("omittedFigures").textContent = "Left out against " + removed.join(" and ");
   for (const row of [check.a, check.b]) {
     const score = row.balls ? row.runs + " off " + row.balls + " · Strike rate " + row.rate.toFixed(2)
       : "No balls left to compare";
@@ -603,6 +617,9 @@ function showOmission(check) {
 
 function sensitivity(a, b) {
   if (!b) return "";
+  get("omitContext").textContent = [get("batter").value, (get("phase").value || "All") + " overs",
+    get("innings").selectedOptions[0].text, get("scope").textContent].filter(Boolean).join(" · ");
+  get("originalResult").textContent = "Before removal · " + get("insight").textContent;
   const matches = [...new Set([...a.games.keys(), ...b.games.keys()])].sort((x, y) => x - y);
   const original = a.runs * b.balls - b.runs * a.balls;
   const checks = matches.map(id => {
@@ -679,7 +696,9 @@ function describe(a, b) {
   }
 }
 
-function refresh(event) {
+function refresh(event, pair) {
+  clearMatchupLink();
+  get("matchupWarning").hidden = true;
   const alternate = get("batter").value === "SR Watson" ? "Kohli" : "Watson";
   get("example").querySelector("span").textContent = "Try " + alternate;
   get("example").title = "Compare Mishra and Jadeja against " + alternate + " in the middle overs";
@@ -692,9 +711,10 @@ function refresh(event) {
   const {eligible, pool} = shortlist(sample.ranking, minimum);
   const names = eligible.map(row => row.name);
   const preserve = ["first", "second", "minimum"].includes(event?.target?.id);
-  const first = preserve && names.includes(get("first").value) ? get("first").value : names[0];
+  const [a, b] = pair ?? (preserve ? [get("first").value, get("second").value] : []);
+  const first = names.includes(a) ? a : names[0];
   const others = names.filter(name => name !== first);
-  const second = preserve && others.includes(get("second").value) ? get("second").value : others[0];
+  const second = others.includes(b) ? b : others[0];
   options("first", names, first);
   options("second", others, second);
   get("one").hidden = !first;
@@ -746,6 +766,87 @@ function example(batter) {
   updateChoices(batter === "SR Watson" ? ["A Mishra", "RA Jadeja"] : []);
 }
 
+function clearMatchupLink() {
+  get("matchupUrl").value = "";
+  get("matchupUrl").hidden = true;
+  get("matchupStatus").textContent = "";
+}
+
+function matchupLink() {
+  // Build a fresh public URL even when this page was opened from a local file.
+  const url = new URL("https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#players");
+  const query = url.searchParams;
+  query.set("batter", get("batter").value);
+  query.set("phase", get("phase").value || "All");
+  query.set("innings", get("innings").value || "both");
+  query.set("minimum", get("minimum").value);
+  for (const key of ["season", "venue"]) {
+    if (get(key).value) query.set(key, get(key).value);
+  }
+  for (const name of available) query.append("available", name);
+  if (get("first").value) query.set("a", get("first").value);
+  if (get("second").value) query.set("b", get("second").value);
+  if (get("evidence").open && !get("evidence").hidden) query.set("log", "1");
+  if (get("omission").open && !get("omission").hidden) {
+    query.set("omit", get("omit").value);
+    url.hash = "omission";
+  }
+  return url.href;
+}
+
+async function copyMatchup() {
+  const input = get("matchupUrl"), status = get("matchupStatus");
+  const link = matchupLink();
+  input.hidden = true;
+  input.value = link;
+  try {
+    await navigator.clipboard.writeText(link);
+    if (input.value === link) status.textContent = "Matchup link copied.";
+  } catch {
+    if (input.value !== link) return;
+    status.textContent = "Select and copy this public link.";
+    input.hidden = false;
+    input.select();
+  }
+}
+
+function restoreMatchup(query) {
+  // Resolve names against the current dataset. Never silently substitute a
+  // different bowler when the requested pair fails the shared filters.
+  const keys = ["batter", "phase", "innings", "season", "venue", "minimum", "a", "b", "omit", "log"];
+  const shortlist = query.getAll("available");
+  const minimum = query.get("minimum") ?? "24";
+  if (keys.some(key => query.getAll(key).length > 1)
+      || new Set(shortlist).size !== shortlist.length || shortlist.some(name => !data.bowlers.includes(name))
+      || !/^[1-9]\d{0,2}$/.test(minimum) || Number(minimum) > Number(get("minimum").max)) return false;
+  const filters = {
+    batter: query.get("batter"), season: query.get("season") ?? "", venue: query.get("venue") ?? "",
+    phase: query.get("phase") === "All" ? "" : query.get("phase") ?? "Middle",
+    innings: query.get("innings") === "both" ? "" : query.get("innings") ?? "",
+  };
+  for (const [key, value] of Object.entries(filters)) {
+    if (![...get(key).options].some(o => o.value === value)) return false;
+    get(key).value = value;
+  }
+  get("minimum").value = minimum;
+  const pair = [query.get("a"), query.get("b")];
+  updateChoices(shortlist, pair);
+  if (pair.some(name => name !== null) &&
+      (pair[0] !== (get("first").value || null) || pair[1] !== (get("second").value || null))) return false;
+  if (query.has("omit")) {
+    const omit = get("omit");
+    if (get("omission").hidden || ![...omit.options].some(o => o.value === query.get("omit"))) return false;
+    omit.value = query.get("omit");
+    omit.onchange();
+    get("omission").open = true;
+  }
+  if (query.has("log")) {
+    if (query.get("log") !== "1" || get("evidence").hidden) return false;
+    get("evidence").open = true;
+  }
+  return true;
+}
+
 options("batter", Object.keys(data.batters).sort());
 options("season", [...new Set(fixtures.map(row => row[1]))].sort().reverse(), null, "All seasons");
 options("venue", [...new Set(fixtures.map(row => row[2]))].sort(), null, "All venues");
@@ -755,6 +856,11 @@ get("add").addEventListener("click", () => updateChoices([...available, get("can
 get("clear").addEventListener("click", () => updateChoices([]));
 get("usePair").addEventListener("click", () => updateChoices([get("first").value, get("second").value]));
 get("minimum").addEventListener("input", refresh);
+get("copyMatchup").addEventListener("click", copyMatchup);
+get("omit").addEventListener("change", clearMatchupLink);
+for (const id of ["omission", "evidence"]) {
+  get(id).addEventListener("toggle", clearMatchupLink);
+}
 get("compareAt").addEventListener("click", event => {
   get("minimum").value = event.currentTarget.value;
   get("minimum").dispatchEvent(new Event("input"));
@@ -763,18 +869,27 @@ get("compareAt").addEventListener("click", event => {
 get("reset").addEventListener("click", () => example("V Kohli"));
 get("example").addEventListener("click", () => example(get("batter").value === "SR Watson" ? "V Kohli" : "SR Watson"));
 const params = new URLSearchParams(location.search);
-const watson = params.get("example") === "watson";
-example(watson ? "SR Watson" : "V Kohli");
-if (watson) {
-  get("omission").open = true;
-} else if (params.has("season") && !params.has("first") && !params.has("target")
-    && [...get("season").options].some(o => o.value === params.get("season"))) {
-  get("season").value = params.get("season");
-  const minimum = Number(params.get("minimum"));
-  if (Number.isInteger(minimum) && minimum >= 1 && minimum <= get("minimum").max) {
-    get("minimum").value = minimum;
+if (params.has("batter")) {
+  if (!restoreMatchup(params)) {
+    example("V Kohli");
+    get("matchupWarning").hidden = false;
+    // A stale omission anchor must not scroll past the fallback notice.
+    window.addEventListener("load", () => requestAnimationFrame(() => get("players").scrollIntoView()));
   }
-  refresh();
+} else if (params.get("example") === "watson") {
+  example("SR Watson");
+  get("omission").open = true;
+} else {
+  example("V Kohli");
+  if (params.has("season") && !params.has("first") && !params.has("target")
+      && [...get("season").options].some(o => o.value === params.get("season"))) {
+    get("season").value = params.get("season");
+    const minimum = Number(params.get("minimum"));
+    if (Number.isInteger(minimum) && minimum >= 1 && minimum <= get("minimum").max) {
+      get("minimum").value = minimum;
+    }
+    refresh();
+  }
 }
 </script>
 <script src="team-data.js"></script>

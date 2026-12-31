@@ -241,6 +241,13 @@ main summary:after {
 main details[open] summary:after { transform: rotate(225deg); margin-top: 4px }
 #reset { margin-left: auto }
 #reset .icon { width: 16px }
+#players { scroll-margin-top: 14px }
+#copyMatchup { min-height: 36px; padding-inline: 12px; font-size: 13px }
+#copyMatchup .icon { width: 16px; height: 16px; stroke-width: 1.8 }
+#matchupWarning { margin-bottom: 10px }
+#matchupStatus:not(:empty) { margin: 6px 0; color: var(--a); font-size: 13px }
+#matchupUrl { width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--rail);
+  border-radius: 8px; padding: 10px; margin-bottom: 10px; cursor: text; font-size: 13px }
 #refine .grid { grid-template-columns: 1fr 2fr }
 #picker, #choices { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-top: 12px }
 #picker label { flex: 1 0 min(190px, 100%) }
@@ -342,7 +349,11 @@ article select {
 .analysis details[open] { padding-bottom: 20px }
 .analysis summary, #method summary { display: flex; min-height: 52px; justify-content: space-between; text-align: left }
 #recalculated, #method p, #omission .muted { margin-top: 12px }
-#recalculated strong { color: var(--a) }
+#omitContext { font-size: 13px; font-weight: 650; color: var(--a) }
+#originalResult { margin: 4px 0 12px }
+#omittedFigures { margin-top: 8px; font-size: 13px; color: var(--muted) }
+#recalculated strong, #omission a { color: var(--a) }
+#recalculated strong { display: block; margin-top: 6px }
 #qualifiers .line { margin-bottom: 18px }
 #qualifiers h2 { font-size: 20px }
 #ordering { font-size: 12px }
@@ -428,6 +439,7 @@ footer span { margin-right: auto }
   .extra details:has(summary span:not(:empty)) { flex: 1 1 60% }
   .extra summary .icon, #reset span { display: none }
   #reset { width: 34px }
+  #copyMatchup { flex: 1 0 auto; font-size: 12px; min-height: 40px; margin-block: 3px 9px }
   #refine .grid { grid-template-columns: 1fr }
   .heading { margin: 22px 0 13px; position: relative }
   h2, #qualifiers h2 { font-size: 19px }

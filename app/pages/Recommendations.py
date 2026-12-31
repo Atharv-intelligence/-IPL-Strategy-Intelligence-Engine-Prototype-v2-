@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -29,7 +31,19 @@ def filter_matches(data, sample):
         sample = sample.loc[sample["venue"].isin(venues)]
     if innings != "Both":
         sample = sample.loc[sample["inning"].eq(1 if innings == "Batting first" else 2)]
-    return sample
+    return sample, seasons, venues, innings
+
+
+def show_public_link(filters, selected=()):
+    """Only offer a public view when it can reproduce every match filter."""
+    if len(filters["season"]) > 1 or len(filters["venue"]) > 1:
+        st.caption("To share this view, choose at most one season and one venue. Leave either filter blank for all.")
+        return
+    # Keep the displayed pair in order, separately from the complete shortlist.
+    pair = dict(zip(("a", "b"), selected))
+    query = urlencode({**filters, **pair}, doseq=True)
+    demo = "https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/"
+    st.link_button("Open this matchup in the public demo", f"{demo}?{query}#players")
 
 
 def show_match_log(sample, bowlers):
@@ -121,14 +135,20 @@ def render():
     )
     phase = controls[1].selectbox("Innings phase", ["All", "Powerplay", "Middle", "Death"], index=2)
     minimum = controls[2].slider("Minimum balls per bowler", 1, 200, 24, key="minimum_balls")
-    sample = filter_matches(data, batter_sample(data, batter, phase))
+    sample, seasons, venues, innings = filter_matches(data, batter_sample(data, batter, phase))
     available = st.multiselect(
         "Available bowlers", sorted(data["bowler"].dropna().unique()),
         placeholder="All bowlers · choose names to build a shortlist",
         help="You supply the options. The records cannot tell us who is available today.",
     )
+    filters = {
+        "batter": batter, "phase": phase,
+        "innings": {"Both": "both", "Batting first": "1", "Chasing": "2"}[innings],
+        "minimum": minimum, "season": seasons, "venue": venues, "available": available,
+    }
     if sample.empty:
         st.info("No deliveries match this selection. Clear a filter or change the phase.")
+        show_public_link(filters)
         return
     records, baseline = rank_bowlers(sample, 1)
     pairs, excluded = bowling_options(records, available, minimum)
@@ -141,6 +161,7 @@ def render():
         else:
             message = "No selected bowler qualifies." if available else "No bowler clears this cutoff."
             offer_comparison(records, available, minimum, message)
+        show_public_link(filters)
         return
 
     st.divider()
@@ -198,6 +219,7 @@ def render():
     if any(small_sample(row) for row in pairs.itertuples() if row.bowler in selected):
         st.warning("Small sample. At least one record covers fewer than 24 balls or five matches.")
     show_match_log(sample, selected)
+    show_public_link(filters, selected)
     st.subheader("Your qualifying bowlers" if available else "All qualifying bowlers")
     table = pairs.drop(columns="batsman").rename(columns={
         "bowler": "Bowler", "matches": "Matches", "runs_scored": "Runs",

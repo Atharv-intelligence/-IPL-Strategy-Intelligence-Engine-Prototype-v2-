@@ -22,8 +22,8 @@ Shane Watson scored more slowly against Mishra in the full sample. Two individua
 | Watson’s strike rate | vs Mishra | vs Jadeja | Lower rate |
 | --- | ---: | ---: | --- |
 | All 18 matches | 117.91 | 129.55 | Mishra |
-| Without match 410 | 117.91 | 108.11 | Jadeja |
-| Without match 533 | 117.91 | 115.15 | Jadeja |
+| [Without match 410](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?example=watson#omission) | 117.91 | 108.11 | Jadeja |
+| [Without match 533](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?batter=SR+Watson&phase=Middle&innings=both&minimum=24&available=A+Mishra&available=RA+Jadeja&a=A+Mishra&b=RA+Jadeja&omit=533#omission) | 117.91 | 115.15 | Jadeja |
 
 I'd review those two spells before choosing between them. The omission check measures dependence on individual games. It cannot account for differences in field settings, required run rate or player form, and the ranges are not confidence intervals.
 

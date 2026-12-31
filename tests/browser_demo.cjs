@@ -9,6 +9,7 @@ async function check(browser, width, demo) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(20000);
   await page.goto(demo);
   await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(await page.evaluate(() => Array.from(document.fonts, face => face.status)), ["loaded", "loaded"]);
@@ -18,6 +19,21 @@ async function check(browser, width, demo) {
   const noOverflow = async () => assert.ok(await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth
   ));
+  const copyMatchup = async () => {
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+    await page.click("#copyMatchup");
+    const field = page.locator("#matchupUrl");
+    assert.ok(await field.isVisible());
+    const url = new URL(await field.inputValue());
+    assert.equal(url.origin + url.pathname, "https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/");
+    await noOverflow();
+    return url;
+  };
+  // Replay the public query against the same offline file, without a network or clipboard.
+  const reopen = async url => {
+    await page.goto(demo + url.search + url.hash);
+    assert.ok(await page.locator("#matchupWarning").isHidden());
+  };
 
   assert.match(await text("insight"), /32\.08/);
   assert.deepEqual(await page.locator(".score strong").allTextContents(), ["104.48", "136.56"]);
@@ -58,6 +74,14 @@ async function check(browser, width, demo) {
   await page.click("#refine summary");
   await page.click("#evidence summary");
   await noOverflow();
+  if (width === 390) {
+    const allOvers = await copyMatchup();
+    assert.equal(allOvers.searchParams.get("log"), "1");
+    await reopen(allOvers);
+    assert.equal(await page.inputValue("#phase"), "");
+    assert.equal(await page.inputValue("#venue"), "Punjab Cricket Association IS Bindra Stadium, Mohali");
+    assert.ok(await page.locator("#log").isVisible());
+  }
   await page.click("#reset");
   assert.match(await text("sensitivity"), /order holds/);
   await page.click("#omission summary");
@@ -79,6 +103,18 @@ async function check(browser, width, demo) {
   await cutoff(28);
   assert.equal(await page.locator("#leaders .small").count(), 0);
   assert.match(await text("excluded"), /PV Tambe \(27\)/);
+  await select("first", "A Mishra");
+  const reversed = await copyMatchup();
+  assert.equal(reversed.hash, "#players");
+  assert.deepEqual(reversed.searchParams.getAll("available").sort(), ["A Mishra", "PV Tambe", "RA Jadeja"]);
+  await cutoff(29);
+  assert.ok(await page.locator("#matchupUrl").isHidden());
+  await reopen(reversed);
+  assert.equal(await page.inputValue("#first"), "A Mishra");
+  assert.equal(await page.inputValue("#second"), "RA Jadeja");
+  assert.equal(await page.inputValue("#minimum"), "28");
+  assert.match(await text("excluded"), /PV Tambe \(27\)/);
+  assert.match(await text("leaders"), /2 of 3 qualify/);
   await page.click("#example");
   assert.match(await text("leaders"), /A Mishra \(117\.91/);
   assert.match(await text("leaders"), /A Mishra \(7\.46/);
@@ -101,6 +137,11 @@ async function check(browser, width, demo) {
   assert.match(await text("insight"), /No selected bowler/);
   assert.match(await text("reference"), /153\.48/);
   assert.equal(await page.locator("#leaders").isVisible(), false);
+  const empty = await copyMatchup();
+  assert.ok(!empty.searchParams.has("a") && !empty.searchParams.has("b"));
+  await reopen(empty);
+  assert.match(await text("insight"), /No selected bowler/);
+  assert.ok(await page.locator("#one").isHidden());
   assert.equal(await compare.innerText(), "Compare at 44 balls");
   await compare.click();
   assert.match(await text("leaders"), /2 of 2 qualify/);
@@ -135,6 +176,25 @@ async function check(browser, width, demo) {
   await select("omit", "261");
   assert.match(await text("recalculated"), /27\.54 runs per 100 balls lower against A Mishra/);
   await noOverflow();
+  await select("omit", "533");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: {writeText: async value => { window.copied = value; }}
+  }));
+  await page.click("#copyMatchup");
+  const watsonLink = new URL(await page.evaluate(() => window.copied));
+  assert.equal(watsonLink.hash, "#omission");
+  assert.equal(watsonLink.searchParams.get("omit"), "533");
+  assert.match(await text("matchupStatus"), /copied/i);
+  await select("omit", "410");
+  assert.equal(await text("matchupStatus"), "");
+  await reopen(watsonLink);
+  assert.equal(await page.inputValue("#batter"), "SR Watson");
+  assert.equal(await page.inputValue("#omit"), "533");
+  assert.match(await text("omitContext"), /SR Watson · Middle overs/);
+  assert.match(await text("originalResult"), /11\.64 fewer runs per 100 balls against A Mishra/);
+  assert.match(await text("omittedFigures"), /RA Jadeja · 19 off 11/);
+  assert.ok(await page.locator("#omit").isVisible());
+  assert.match(await text("recalculated"), /RA Jadeja · 38 off 33 · Strike rate 115\.15/);
 
   await page.click("#reset");
   await select("innings", "2");
@@ -145,6 +205,26 @@ async function check(browser, width, demo) {
   await page.click("#omission summary");
   assert.equal(await page.locator("#omit").inputValue(), "611");
   assert.equal((await text("recalculated")).match(/No balls left to compare/g).length, 2);
+  await reopen(await copyMatchup());
+  assert.equal(await page.inputValue("#season"), "2016");
+  assert.equal(await page.inputValue("#venue"), "M Chinnaswamy Stadium");
+  assert.equal(await page.inputValue("#innings"), "2");
+  assert.equal(await page.inputValue("#omit"), "611");
+  await page.click("#teamView");
+  await page.locator("#teamLab").waitFor();
+  assert.equal(await page.inputValue("#teamSeason"), "2025");
+  assert.ok(await page.locator("#scenarioWarning").isHidden());
+  if (width === 390) {
+    for (const [key, value] of [["minimum", "50"], ["omit", "1473511"], ["a", "Unknown"], ["b", "A Mishra"],
+                                ["available", "Unknown"], ["minimum", "201"]]) {
+      const invalid = new URL(watsonLink);
+      invalid.searchParams.set(key, value);
+      await page.goto(demo + invalid.search + invalid.hash);
+      assert.ok(await page.locator("#matchupWarning").isVisible());
+      assert.equal(await page.inputValue("#batter"), "V Kohli");
+      assert.match(await text("insight"), /32\.08/);
+    }
+  }
   await page.goto(demo + "?season=2025");
   assert.equal(await page.locator("#minimum").inputValue(), "24");
   assert.equal(await page.locator("#one").isVisible(), false);
