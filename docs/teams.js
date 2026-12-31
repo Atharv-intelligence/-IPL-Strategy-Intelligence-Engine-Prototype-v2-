@@ -123,6 +123,12 @@
   }
 
   function showSpells({id, rows, leaders, runsChanged, wicketsChanged}, opponent) {
+    const replay = el("replaySpell");
+    replay.hidden = !teamSeasons["2025"].chaseReplay.some(r => r.match_id === id);
+    replay.onclick = () => {
+      el("replayMatch").value = id;
+      el("replayMatch").onchange();
+    };
     el("spellFixture").textContent = `vs ${opponent} · Match ${id}`;
     function describe(key, title, changed) {
       const label = document.createElement("strong");
@@ -365,6 +371,87 @@
     };
   }
 
+  function renderTimeline(row, selectedOver) {
+    const points = IPLSimulator.replayChase(row);
+    const finish = points.pop();
+    const chart = el("replayOvers");
+    const share = el("replayUrl"), status = el("replayStatus");
+    const pct = n => (100 * n / row.trials).toFixed(2) + "%";
+    const score = p => `${p.runs}/${p.wickets}`;
+    const bowling = i => row.overs[i].bowlers.join(" & ");
+    const result = {first: "Target missed", second: "Target reached", tie: "Regulation tie"}[row.result];
+    const label = code(row.second);
+    el("replayTeams").textContent = `${row.second} chasing ${row.target} against ${row.first}`;
+    el("replayFinish").textContent = `Actual finish · ${label} ${score(finish)} in ${overs(finish.balls)} overs · ${result}. Last bowler · ${row.overs.at(-1).bowlers.at(-1)}.`;
+    el("replayHistory").textContent = `Each over uses the real score and ${row.trials.toLocaleString("en-GB")} trials per model based on ${row.prior} standard games on earlier dates. ` +
+      "The models hold scoring patterns fixed as the required rate changes. Even 0% and 100% describe these trials only.";
+    const eventCount = events => events.reduce((n, e) => n + e[3], 0);
+    const bat = eventCount(row.history.bat), bowl = eventCount(row.history.bowl);
+    el("replayHistory").textContent += ` Earlier death-over deliveries · ${label} batting ${bat}, ${code(row.first)} bowling ${bowl}, league ${eventCount(row.history.league)}.` +
+      (!bat || !bowl ? " A side with no deliveries uses the league record." : "");
+
+    function select(i) {
+      const point = points[i], over = point.balls / 6;
+      const need = row.target - point.runs, left = 120 - point.balls;
+      for (const button of chart.children) button.setAttribute("aria-pressed", button.value === String(over));
+      el("replaySituation").textContent = `${label} ${score(point)} · ${over} overs`;
+      el("replayNeed").textContent = `${need} needed from ${left} balls · ${(6 * need / left).toFixed(2)} per over`;
+      for (const [model, wins] of [["Team", point.teamWins], ["League", point.leagueWins]]) {
+        el("replay" + model + "Pct").textContent = pct(wins);
+        el("replay" + model + "Trials").textContent = `${wins.toLocaleString("en-GB")} of ${row.trials.toLocaleString("en-GB")}`;
+      }
+      let change = points.length === 1 ? "The chase ended before another full over could be replayed." :
+        "Choose a later over to see how the scoring and wickets changed the estimates.";
+      if (i) {
+        const prev = points[i - 1], runs = point.runs - prev.runs, wickets = point.wickets - prev.wickets;
+        const delta = 100 * (point.teamWins - prev.teamWins) / row.trials;
+        const move = delta ? `${delta > 0 ? "rose" : "fell"} ${Math.abs(delta).toFixed(2)} percentage points` : "held steady";
+        change = `Over ${over} · ${bowling(i)} · ${runs} run${runs === 1 ? "" : "s"}, ${wickets} wicket${wickets === 1 ? "" : "s"}. Team win share ${move}.`;
+      }
+      el("replayChange").textContent = change;
+      status.textContent = share.value = "";
+      share.hidden = el("replayWarning").hidden = true;
+      el("copyReplay").onclick = () => {
+        const link = new URL("https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#chaseCheck");
+        link.search = new URLSearchParams({replay: row.match_id, over});
+        copyPublicLink(link.href, share, status, "Replay link copied.", "Select and copy this replay link.");
+      };
+      el("tryReplay").onclick = () => {
+        restore(new URLSearchParams({
+          season: "2025", first: row.first, second: row.second, target: row.target,
+          runs: point.runs, wickets: point.wickets, balls: point.balls,
+        }));
+        const simulator = el("simulator");
+        simulator.tabIndex = -1;
+        simulator.focus({preventScroll: true});
+        simulator.scrollIntoView();
+      };
+    }
+
+    // A completed chase has no remaining deliveries to simulate. Keep the
+    // observed result separate from the selectable pairs of model estimates.
+    chart.replaceChildren(...points.map((point, i) => {
+      const over = point.balls / 6;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = over;
+      button.setAttribute("aria-label", `After ${over} overs, ${score(point)}. Team plus league ${pct(point.teamWins)}, league only ${pct(point.leagueWins)}`);
+      const bars = document.createElement("span");
+      for (const [colour, wins] of [["a", point.teamWins], ["b", point.leagueWins]]) {
+        const bar = document.createElement("i");
+        bar.className = "side-" + colour;
+        bar.style.height = pct(wins);
+        bars.append(bar);
+      }
+      const caption = document.createElement("b");
+      caption.textContent = over;
+      button.append(bars, caption);
+      button.onclick = () => select(i);
+      return button;
+    }));
+    select(selectedOver - 15);
+  }
+
   // These results always use earlier dates in 2025, independent of the
   // editable full-season scenario. Give each real match equal weight.
   function showReplay(rows) {
@@ -392,10 +479,18 @@
     matches.replaceChildren(...rows.map(r => new Option(
       `${shortDate.format(new Date(r.date))} · ${code(r.second)} chasing vs ${code(r.first)}`, r.match_id
     )));
-    matches.value = String(largest.match_id);
+    const params = new URLSearchParams(location.search);
+    const match = params.get("replay");
+    const over = params.get("over") ?? "15";
+    const chosen = rows.find(r => String(r.match_id) === match);
+    const invalid = (match !== null || params.has("over")) &&
+      (!chosen || params.getAll("replay").length !== 1 || params.getAll("over").length > 1 ||
+       !chosen.overs.slice(0, -1).some(p => String(p.balls / 6) === over));
+    matches.value = String((invalid || !chosen ? largest : chosen).match_id);
     const signed = n => (n > 0 ? "+" : "") + n.toFixed(4);
-    function inspect() {
+    function inspect(selectedOver = 15) {
       const r = rows[matches.selectedIndex];
+      renderTimeline(r, selectedOver);
       const result = {first: "Target missed", second: "Target reached", tie: "Regulation tie"}[r.result];
       const pct = n => (100 * n / r.trials).toFixed(2) + "%";
       el("replayState").textContent = `${r.second} ${r.runs}/${r.wickets} chasing ${r.target} against ${r.first}. ${result} at ${r.end_runs}/${r.end_wickets} in ${overs(r.end_balls)} overs.`;
@@ -403,8 +498,25 @@
       const without = (gap * rows.length - difference(r)) / (rows.length - 1);
       el("replayImpact").textContent = `Team minus league error · ${signed(gap)} overall, ${signed(without)} with this result left out.`;
     }
-    matches.onchange = inspect;
-    inspect();
+    matches.onchange = () => inspect();
+    el("replaySwing").onclick = () => {
+      matches.value = "1473479";
+      inspect(19);
+    };
+    el("reviewChases").onclick = () => {
+      const {start} = readChase();
+      // When a full-season scenario matches an actual checkpoint, open
+      // the earlier-date replay at exactly that score.
+      if (!start || year.value !== "2025") return;
+      const row = rows.find(r => r.first === first.value && r.second === second.value && r.target === target.valueAsNumber &&
+        r.overs.slice(0, -1).some(p => p.runs === start.runs && p.wickets === start.wickets && p.balls === start.balls));
+      if (row) {
+        matches.value = row.match_id;
+        inspect(start.balls / 6);
+      }
+    };
+    inspect(invalid ? 15 : Number(over));
+    el("replayWarning").hidden = !invalid;
     el("chaseCheck").hidden = false;
   }
 
@@ -469,7 +581,6 @@
   async function share(bowling) {
     const link = el(bowling ? "bowlingUrl" : "scenarioUrl");
     const status = el(bowling ? "bowlingStatus" : "copyStatus");
-    link.hidden = true;
     // Use only public settings, even when running from a local file or iframe.
     const url = new URL("https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#teams");
     url.search = new URLSearchParams({
@@ -485,13 +596,19 @@
       for (const [key, value] of Object.entries(start)) url.searchParams.set(key, value);
       if (!bowling) url.hash = "simulator";
     }
-    link.value = url.href;
+    return copyPublicLink(url.href, link, status, bowling ? "Bowling link copied." : "Scenario link copied.",
+      bowling ? "Copy this link to reopen the comparison." : "Copy this link to replay the scenario.");
+  }
+
+  async function copyPublicLink(href, link, status, success, fallback) {
+    link.hidden = true;
+    link.value = href;
     try {
-      await navigator.clipboard.writeText(url.href);
-      if (link.value === url.href) status.textContent = bowling ? "Bowling link copied." : "Scenario link copied.";
+      await navigator.clipboard.writeText(href);
+      if (link.value === href) status.textContent = success;
     } catch {
-      if (link.value !== url.href) return; // Controls changed while copying.
-      status.textContent = bowling ? "Copy this link to reopen the comparison." : "Copy this link to replay the scenario.";
+      if (link.value !== href) return; // Controls changed while copying.
+      status.textContent = fallback;
       link.hidden = false;
       link.select();
     }

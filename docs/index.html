@@ -181,6 +181,7 @@
       <button class="link" id="resetTeams" type="button">Reset</button>
       <a class="jump" href="#simulator">Jump to simulator ↓</a>
     </div>
+    <a class="replay-jump" href="#chaseCheck">Replay 55 real chases from over 15 ↓</a>
     <div class="team-grid">
       <section class="panel phases">
         <div class="line">
@@ -311,6 +312,7 @@
           </table>
         </div>
         <p id="spellCounts" class="team-caption"></p>
+        <a id="replaySpell" href="#chaseCheck" hidden>Replay this chase from over 15 ↓</a>
         <p class="team-caption">Each check removes one fixture from every selected bowler’s record in this phase. The shortlist stays fixed. Ties count as a change if the leaders differ. The cards above and simulator keep the full data.</p>
       </details>
       <p class="team-caption" id="selectionHint">Untick unavailable bowlers. Changing teams, innings, season or phase resets the list.</p>
@@ -331,9 +333,43 @@
     </section>
     <section class="panel" id="chaseCheck" aria-labelledby="checkTitle" hidden>
       <div class="line">
-        <h2 id="checkTitle">Did team history help after 15 overs?</h2>
+        <h2 id="checkTitle">Replay the last five overs</h2>
         <span class="trial-count" id="replayCount"></span>
       </div>
+      <p id="replayWarning" class="small" role="alert" hidden>This match or over is unavailable. Showing Punjab’s chase on 1 June after 15 overs.</p>
+      <div class="replay-tools">
+        <label>Choose a 2025 chase
+          <select id="replayMatch"></select>
+        </label>
+        <button id="copyReplay" type="button">Copy replay link</button>
+        <button id="replaySwing" class="link" type="button">Try Rajasthan’s 19th over on 24 April</button>
+      </div>
+      <p id="replayStatus" role="status"></p>
+      <input id="replayUrl" aria-label="Public replay link" type="text" readonly hidden>
+      <div class="replay-grid">
+        <div aria-live="polite" aria-atomic="true">
+          <div id="replayTeams"></div>
+          <div id="replaySituation"></div>
+          <div id="replayNeed"></div>
+          <div class="replay-readout">
+            <div>Team + league<strong class="side-a" id="replayTeamPct"></strong><span id="replayTeamTrials"></span></div>
+            <div>League only<strong class="side-b" id="replayLeaguePct"></strong><span id="replayLeagueTrials"></span></div>
+          </div>
+          <p id="replayChange"></p>
+        </div>
+        <div>
+          <strong>Share of trials reaching the target</strong>
+          <p class="team-caption">Select an over. Team + league is on the left, league only on the right.</p>
+          <div class="replay-plot">
+            <div class="replay-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+            <div id="replayOvers" role="group" aria-label="Score and simulated chase wins by over"></div>
+          </div>
+          <div id="replayFinish"></div>
+        </div>
+      </div>
+      <p id="replayHistory" class="team-caption"></p>
+      <button type="button" class="link" id="tryReplay">Try this score with full-season data ↑</button>
+      <h2 class="replay-benchmark">Did team history help after 15 overs?</h2>
       <p id="replaySummary"></p>
       <p class="team-caption">Brier score measures the average squared error in the chance of reaching the target. Lower is better. A tie counts as a missed target.</p>
       <div id="replayScores">
@@ -341,17 +377,12 @@
         <div>League only<strong id="leagueScore"></strong></div>
         <div>Earlier chase win rate<strong id="priorScore"></strong></div>
       </div>
-      <div class="replay-detail">
-        <label>Inspect a chase
-          <select id="replayMatch"></select>
-        </label>
-        <div aria-live="polite" aria-atomic="true">
-          <strong id="replayState"></strong>
-          <p id="replayRates"></p>
-          <p id="replayImpact"></p>
-        </div>
+      <div class="replay-detail" aria-live="polite" aria-atomic="true">
+        <strong id="replayState"></strong>
+        <p id="replayRates"></p>
+        <p id="replayImpact"></p>
       </div>
-      <p class="team-caption">The first selection shows the largest difference in error. Leaving out a result changes only the average. Later simulations stay fixed. The simulator above uses a full season, including the final.</p>
+      <p class="team-caption">This benchmark always starts at over 15. Leaving out a result changes only the average. Later simulations stay fixed.</p>
       <div class="line">
         <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#testing-the-last-five-overs" target="_blank" rel="noopener">How the test works ↗</a>
         <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/chase-replay.csv" target="_blank" rel="noopener">Match results and trial counts ↗</a>

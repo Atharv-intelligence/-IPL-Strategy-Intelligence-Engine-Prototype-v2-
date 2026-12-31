@@ -81,6 +81,12 @@ const IPLSimulator = (() => {
     throw new RangeError("Innings could not finish. Check the legal delivery counts.");
   }
 
+  function checkTrials(trials) {
+    if (!Number.isInteger(trials) || trials < 1 || trials > 50000) {
+      throw new RangeError("Choose between 1 and 50,000 whole trials.");
+    }
+  }
+
   function simulate(season, first, second, {seed = 2025, trials = 5000, target = null, start} = {}) {
     if (!season?.teams || first === second ||
         !Object.hasOwn(season.teams, first) || !Object.hasOwn(season.teams, second)) {
@@ -89,9 +95,7 @@ const IPLSimulator = (() => {
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new RangeError("Seed must be an unsigned 32-bit integer.");
     }
-    if (!Number.isInteger(trials) || trials < 1 || trials > 50000) {
-      throw new RangeError("Choose between 1 and 50,000 whole trials.");
-    }
+    checkTrials(trials);
     if (target !== null && (!Number.isSafeInteger(target) || target < 1)) {
       throw new RangeError("Set a positive whole number of runs to win.");
     }
@@ -106,6 +110,10 @@ const IPLSimulator = (() => {
 
     const opening = target === null ? prepare(season, first, second, 0) : null;
     const chasing = prepare(season, second, first, 1);
+    return runTrials(opening, chasing, seed, trials, target, start);
+  }
+
+  function runTrials(opening, chasing, seed, trials, target, start) {
     let firstWins = 0, secondWins = 0, ties = 0, sample;
     const totals = [];
     for (let trial = 0; trial < trials; trial++) {
@@ -123,7 +131,44 @@ const IPLSimulator = (() => {
     return {firstWins, secondWins, ties, scores, sample};
   }
 
-  return {simulate, phaseIndex};
+  // For the historical replay, only second-innings events from overs 16–20
+  // on earlier match dates are available. Both models restart at each score
+  // with the same draws as the published 15-over backtest.
+  function replayChase({history, overs, target, trials} = {}) {
+    checkTrials(trials);
+    if (!Number.isSafeInteger(target) || target < 1 ||
+        !Array.isArray(overs) || overs.length < 2 || overs.length > 6) {
+      throw new RangeError("Expected a target, a 15-over score and the chase through its finish.");
+    }
+    for (const rows of [history?.bat, history?.bowl, history?.league]) {
+      if (!Array.isArray(rows) || rows.some(e => !Array.isArray(e) || e.length !== 4 ||
+          !Number.isSafeInteger(e[0]) || e[0] < 0 || ![0, 1].includes(e[1]) ||
+          ![0, 1].includes(e[2]) || !Number.isSafeInteger(e[3]) || e[3] < 1)) {
+        throw new RangeError("Invalid historical delivery counts.");
+      }
+    }
+    const {bat, bowl, league} = history;
+    const teams = [null, null, sampler(bat, bowl, league)];
+    const leagueOnly = [null, null, sampler([], [], league)];
+    return overs.map(({runs, wickets, balls}, i) => {
+      const previous = overs[i - 1] ?? FROM_ZERO;
+      const finished = runs >= target || wickets === 10 || balls === 120;
+      // A winning wide can end a chase at the same legal ball as the prior over.
+      const overEnd = 90 + 6 * i;
+      const onSchedule = finished ? balls >= previous.balls && balls <= overEnd : balls === overEnd;
+      if (!Number.isSafeInteger(runs) || runs < previous.runs || !Number.isInteger(wickets) ||
+          wickets < previous.wickets || wickets > 10 || !Number.isInteger(balls) || !onSchedule ||
+          finished !== (i === overs.length - 1)) {
+        throw new RangeError("Invalid sequence of chase scores.");
+      }
+      const start = {runs, wickets, balls};
+      if (finished) return {...start, teamWins: null, leagueWins: null};
+      const wins = phases => runTrials(null, phases, 2025, trials, target, start).secondWins;
+      return {...start, teamWins: wins(teams), leagueWins: wins(leagueOnly)};
+    });
+  }
+
+  return {simulate, phaseIndex, replayChase};
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = IPLSimulator;

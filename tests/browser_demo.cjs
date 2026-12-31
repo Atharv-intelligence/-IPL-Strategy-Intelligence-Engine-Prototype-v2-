@@ -428,6 +428,8 @@ async function check(browser, width, demo) {
   await page.click("#reviewChases");
   await page.waitForURL("**#chaseCheck");
   await contains("replaySummary", "26 of 55 targets");
+  assert.equal(await page.inputValue("#replayMatch"), "1473511");
+  await contains("replayTeamPct", "5.80%");
   await page.click('#chaseCheck a[href="#simulator"]');
   await contains("outcome", "354 wins");
   await page.click("#overLog summary");
@@ -532,6 +534,11 @@ async function check(browser, width, demo) {
   await contains("spellCounts", "3 of 7", "2 of 7");
   assert.equal(await page.inputValue("#spellMatch"), "1473479");
   await contains("spellFixture", "Rajasthan Royals", "1473479");
+  await page.click("#replaySpell");
+  await page.waitForURL("**#chaseCheck");
+  assert.equal(await page.inputValue("#replayMatch"), "1473479");
+  await contains("replaySituation", "148/4", "15 overs");
+  assert.equal(await text("outcome"), original);
   await contains("spellEconomy", "B Kumar", "changed");
   await contains("spellWickets", "B Kumar", "changed");
   await contains("spellRows", "42 balls", "22 runs", "11.71", "7.14", "14.06", "5.71", "12.41", "6.90");
@@ -615,12 +622,63 @@ async function check(browser, width, demo) {
   await contains("replayState", "147/3", "204", "Target reached", "207/5");
   await contains("replayRates", "17.12%", "30.84%", "34 of 67");
   await contains("replayImpact", "+0.0044", "+0.0006");
+  const over = n => page.locator('#replayOvers button[value="' + n + '"]');
+  await contains("replaySituation", "147/3", "15 overs");
+  await contains("replayNeed", "57 needed from 30");
+  assert.equal(await page.locator("#replayOvers button").count(), 4);
+  await over(18).press("Enter");
+  await contains("replayTeamPct", "27.30%");
+  await contains("replayFinish", "207/5", "Target reached");
   await select("replayMatch", "1473469");
   await contains("replayState", "Regulation tie", "188/4");
+  await contains("replayFinish", "Regulation tie");
+  await select("replayMatch", "1473468");
+  assert.equal(await page.locator("#replayOvers button").count(), 1);
+  await contains("replayFinish", "95/10", "15.1", "M Jansen");
+  await select("replayMatch", "1473450");
+  await contains("replayTeamTrials", "5,000 of 5,000");
+  await contains("replayHistory", "no deliveries", "league record");
   await select("replayMatch", "1473511");
   await contains("replayState", "119/4", "Target missed", "184/7");
   await contains("replayRates", "5.80%", "3.76%", "35 of 68");
   await contains("replayImpact", "+0.0044", "+0.0044 with");
+  await page.click("#replaySwing");
+  await contains("replaySituation", "189/7", "19 overs");
+  await contains("replayNeed", "17 needed from 6");
+  await contains("replayTeamPct", "12.86%");
+  await contains("replayLeaguePct", "11.60%");
+  await contains("replayChange", "JR Hazlewood", "1 run, 2 wickets", "fell 56.58");
+  await contains("replayFinish", "194/9", "Yash Dayal");
+  await contains("replayHistory", "40 standard games", "RR batting 122", "RCB bowling 98");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+  await page.click("#copyReplay");
+  assert.ok(await page.locator("#replayUrl").isVisible());
+  const replay = new URL(await page.inputValue("#replayUrl"));
+  assert.equal(replay.href, "https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck");
+  await noOverflow();
+  await over(18).click();
+  assert.equal(await page.inputValue("#replayUrl"), "");
+  await contains("replayTeamPct", "69.44%");
+  await contains("replayChange", "B Kumar", "22 runs", "rose 51.16");
+  await contains("replayState", "148/4");
+  await contains("replayRates", "34.18%");
+  await page.goto(demo + replay.search + replay.hash);
+  assert.equal(await over(19).getAttribute("aria-pressed"), "true");
+  await contains("replayTeamTrials", "643 of 5,000");
+  await page.click("#tryReplay");
+  await contains("simCaption", "RR chasing 206", "189/7 after 19.0");
+  await contains("reviewDefence", "RCB", "over 20");
+  if (width === 390) {
+    for (const invalid of ["replay=0", "replay=1473468&over=16", "replay=1473479&over=NaN",
+                           "replay=1473479&replay=1473511", "over=18", "replay=1473479&over=18&over=19"]) {
+      await page.goto(demo + "?" + invalid + "#chaseCheck");
+      assert.ok(await page.locator("#replayWarning").isVisible());
+      assert.equal(await page.inputValue("#replayMatch"), "1473510");
+      assert.equal(await over(15).getAttribute("aria-pressed"), "true");
+    }
+    await over(16).click();
+    assert.ok(await page.locator("#replayWarning").isHidden());
+  }
   await noOverflow();
   assert.deepEqual(errors, []);
   await page.close();

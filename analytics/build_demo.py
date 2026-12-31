@@ -7,10 +7,11 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import pandas as pd
 
+from analytics import chase_backtest
 from analytics.feature_engineering import create_phase_feature
 from analytics.matchup_analysis import create_matchup_stats
 from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
-from analytics.team_profiles import export_profiles, team_deliveries
+from analytics.team_profiles import export_profiles
 
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
@@ -51,30 +52,66 @@ def render(page, data):
     return f"{before}{DATA_TAG}\n{payload}\n</script>{tail}"
 
 
-def final_chase(deliveries, matches):
-    """Keep the actual 2025 final scorecard separate from simulated deliveries."""
-    match_id = 1473511
-    rows = team_deliveries(deliveries.loc[deliveries.match_id.eq(match_id)], matches)
-    first, second = (rows.loc[rows.inning.eq(i)] for i in (1, 2))
-    if first.empty or second.empty or not rows.season.eq(2025).all():
-        raise ValueError("Missing 2025 final innings for the chase example.")
-    by_over = second.groupby("over").agg(
+def chase_checkpoints(chases):
+    """Start at over 15 and keep the actual finish, even on a wide in a new over."""
+    by_over = chases.groupby(["match_id", "over"])
+    totals = by_over.agg(
         runs=("total_runs", "sum"), wickets=("team_wicket", "sum"), balls=("legal", "sum"),
-    ).cumsum().loc[15:20]
-    if by_over.balls.tolist() != list(range(90, 121, 6)):
-        raise ValueError("Incomplete last five overs in the 2025 final.")
-    return {
-        "matchId": match_id, "first": first.batting_team.iloc[0], "second": second.batting_team.iloc[0],
-        "target": int(first.total_runs.sum()) + 1, "overs": by_over.to_dict("records"),
-    }
+    ).groupby(level="match_id").cumsum()
+    totals["bowlers"] = by_over.bowler.unique().map(list)
+    scores = {}
+    for match_id, group in totals.groupby(level="match_id"):
+        last = group.droplevel("match_id").loc[15:]
+        if (len(last) < 2 or last.index.tolist() != list(range(15, 15 + len(last)))
+                or last.balls.iloc[:-1].tolist() != [6 * over for over in last.index[:-1]]
+                or last.balls.iloc[-1] > 6 * last.index[-1]):
+            raise ValueError(f"Invalid chase checkpoints in match {match_id}.")
+        scores[match_id] = last.to_dict("records")
+    return scores
+
+
+def replay_records(rows, days, observed, results):
+    """Pair over-end scores with the same earlier-date inputs used by the backtest."""
+    expected = observed.assign(date=observed.date.dt.strftime("%Y-%m-%d"), trials=chase_backtest.TRIALS)
+    if (not results.reindex(columns=expected.columns).equals(expected)
+            or not {"team_wins", "league_wins"}.issubset(results.columns)):
+        raise ValueError("Stale chase-replay.csv. Run python -m analytics.chase_backtest --export.")
+    chases = rows.loc[rows.inning.eq(2) & rows.match_id.isin(observed.index)]
+    checkpoints = chase_checkpoints(chases)
+    # At 90 legal balls only death-over events can be drawn. Preserve their
+    # original order so seed 2025 reproduces the same trials in the browser.
+    history = {}
+    for day in days:
+        season = day["season"]
+        for game in day["games"]:
+            history[game["id"]] = {
+                "bat": season["teams"][game["second"]]["bat"][1][2]["events"],
+                "bowl": season["teams"][game["first"]]["bowl"][1][2]["events"],
+                "league": season["league"][1][2]["events"],
+            }
+    records = results.reset_index().to_dict("records")
+    for record in records:
+        match_id = record["match_id"]
+        record["overs"] = checkpoints[match_id]
+        record["history"] = history[match_id]
+    return records
 
 
 def team_data(deliveries, matches):
     profiles = export_profiles(deliveries, matches)
-    profiles["2025"]["finalChase"] = final_chase(deliveries, matches)
-    # The offline app reads the same held-out results as the public CSV.
-    # Updating the simulations is a separate Node-assisted step.
-    profiles["2025"]["chaseReplay"] = pd.read_csv(DOCS / "chase-replay.csv").to_dict("records")
+    rows, games = chase_backtest.standard_games(deliveries, matches, pd.read_csv(chase_backtest.TARGETS))
+    days, observed = chase_backtest.prepare(rows, games)
+    results = pd.read_csv(chase_backtest.EXPORT, index_col="match_id")
+    replays = replay_records(rows, days, observed, results)
+    profiles["2025"]["chaseReplay"] = replays
+    final = next((r for r in replays if r["match_id"] == 1473511), None)
+    if not final or final["end_balls"] != 120:
+        raise ValueError("Incomplete last five overs in the 2025 final.")
+    profiles["2025"]["finalChase"] = {
+        "matchId": final["match_id"], "first": final["first"], "second": final["second"],
+        "target": final["target"],
+        "overs": [{k: point[k] for k in ("runs", "wickets", "balls")} for point in final["overs"]],
+    }
     payload = json.dumps(profiles, separators=(",", ":"), sort_keys=True)
     return "const teamSeasons = " + payload.replace("<", "\\u003c") + ";\n"
 

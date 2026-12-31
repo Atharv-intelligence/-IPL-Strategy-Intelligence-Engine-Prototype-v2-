@@ -12,6 +12,12 @@ The browser demo needs no login. For offline use, unzip the download and open `i
 
 ![In overs 7–15 Kohli scored at 104.48 against Jadeja and 136.56 against Mishra. His overall rate for these overs was 124.87.](docs/kohli-middle-overs.svg)
 
+## Which over changed the chase?
+
+[Replay Rajasthan’s chase against Bengaluru](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck). Select overs **18** and **19**. Rajasthan went from needing 18 off 12 to needing 17 off six. Its share of successful team simulations fell from **69.44% to 12.86%** after a one-run, two-wicket over. That was the largest change between consecutive over-end estimates in the 55 chases tested.
+
+Choose any of the 55 matches, select a bar pair and copy the replay link. Each model starts at the actual score and samples only earlier match dates. **Try this score with full-season data** loads the same situation into the editable simulator, which also uses later records when available. [Check the scores, trial counts and assumptions](docs/team-analysis.md#which-over-changed-the-chase).
+
 ## What could ten more runs change?
 
 [Open Team Tactics](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#teams) with Bengaluru batting first against Punjab in 2025. Compare scoring, wickets and dot balls by phase against the league. The final five overs stand out. Bengaluru scored 11.83 runs per over, but lost 9.52 wickets per 100 legal balls compared with the league’s 8.66. Both teams’ records cover all opponents.

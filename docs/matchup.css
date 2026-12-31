@@ -560,13 +560,53 @@ footer span { margin-right: auto }
 #nextOver { margin-top: 12px }
 #reviewDefence { padding-top: 3px }
 #bowling, #chaseCheck { margin-bottom: 20px; scroll-margin-top: 16px }
-#reviewChases, #chaseCheck a { display: inline-block; font-size: 13px; color: var(--a); padding: 10px 0 }
+#reviewChases, #chaseCheck a, .replay-jump, #replaySpell, #tryReplay {
+  display: inline-block; font-size: 13px; color: var(--a); padding: 10px 0
+}
+.replay-jump { margin-bottom: -12px; font-weight: 600 }
+.replay-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 14px; margin: 14px 0 }
+.replay-tools label { flex: 1 1 250px; max-width: 410px }
+#copyReplay, #replaySwing { font-size: 13px }
+#replaySwing { color: var(--a); min-height: 42px; text-align: left }
+#replaySwing:hover, #tryReplay:hover { text-decoration: underline }
+.replay-grid {
+  display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px 5%;
+  padding: 20px; margin-bottom: 12px; background: var(--bg); border-radius: 12px;
+}
+.replay-grid > div { min-width: 0 }
+#replayTeams, #replayChange, #replayFinish { font-size: 13px }
+#replayTeams { color: var(--muted) }
+#replaySituation { font-size: clamp(23px, 2.4vw, 30px); font-weight: 750; letter-spacing: -.04em }
+#replayNeed { font-size: 14px; font-weight: 600 }
+.replay-readout { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 }
+.replay-readout div { font-size: 12px; color: var(--muted) }
+.replay-readout strong { display: block; font-size: clamp(21px, 2.3vw, 28px); font-weight: 720; letter-spacing: -.035em }
+.replay-plot { display: flex; gap: 8px; margin: 14px 0 6px; --plot-height: 120px }
+.replay-axis {
+  color: var(--muted); font-size: 11px; line-height: 1; display: flex; flex-direction: column;
+  align-items: end; height: calc(var(--plot-height) + 11px); margin-top: -5px; justify-content: space-between;
+}
+#replayOvers {
+  flex: 1; display: flex; gap: 4px;
+  background: linear-gradient(to bottom, var(--rail) 1px, transparent 1px) 0 0 / 100% calc(var(--plot-height) / 2) repeat-y;
+}
+#replayOvers button {
+  flex: 1; display: block; background: transparent; border-color: transparent; padding: 0;
+  font-size: 13px; color: var(--muted); border-radius: 6px;
+}
+#replayOvers button:hover { background: var(--field) }
+#replayOvers [aria-pressed=true] { border-color: var(--a); color: var(--a); background: color-mix(in srgb, var(--a) 7%, transparent) }
+#replayOvers button span { display: flex; align-items: end; justify-content: center; gap: 3px; height: var(--plot-height) }
+#replayOvers button i { width: min(30%, 20px); background: currentColor; border-radius: 3px 3px 0 0 }
+#replayOvers b { display: block; padding: 6px 0 }
+#replayFinish { margin-top: 10px; color: var(--muted) }
+.replay-benchmark { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 18px; font-size: 19px }
 #replaySummary { margin: 12px 0 4px; font-size: 15px }
 #replayScores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 }
 #replayScores div { border-radius: 10px; background: var(--field); padding: 12px 16px; font-size: 13px; color: var(--muted) }
 #replayScores strong { display: block; color: var(--text); font-size: 22px }
 #replayScores [data-best] strong { color: var(--a) }
-.replay-detail { display: grid; grid-template-columns: 260px 1fr; gap: 20px; font-size: 14px; margin: 18px 0 12px }
+.replay-detail { font-size: 14px; margin: 18px 0 12px }
 .replay-detail p { margin-top: 5px }
 #replayImpact { color: var(--a); font-weight: 620 }
 #bowlingPhase { width: auto; margin: 0; font-size: 13px }
@@ -665,8 +705,8 @@ footer span { margin-right: auto }
 .sim-controls { margin: 12px auto; gap: 8px }
 #seedLabel { margin-right: auto }
 #copyScenario, #copyBowling, #bowling .link { font-size: 13px }
-#copyStatus:not(:empty), #bowlingStatus:not(:empty) { color: var(--a); font-size: 13px; margin-bottom: 8px }
-#scenarioUrl, #bowlingUrl { width: 100%; color: var(--text); background: var(--field); border: 1px solid var(--rail);
+#copyStatus:not(:empty), #bowlingStatus:not(:empty), #replayStatus:not(:empty) { color: var(--a); font-size: 13px; margin-bottom: 8px }
+#scenarioUrl, #bowlingUrl, #replayUrl { width: 100%; color: var(--text); background: var(--field); border: 1px solid var(--rail);
   border-radius: 8px; padding: 10px; margin-bottom: 12px; cursor: text }
 #rerun { background: var(--a); color: var(--bg); font-size: 13px; border: 0 }
 #rerun:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 22%, transparent) }
@@ -691,7 +731,15 @@ footer span { margin-right: auto }
   .phase .line span, .team-caption, #requiredRate { font-size: 11px }
   #phaseMetric { width: 100%; min-height: 40px }
   #bowlingPhase { width: 100% }
-  #replayScores, .replay-detail { grid-template-columns: 1fr; gap: 8px }
+  #replayScores { grid-template-columns: 1fr; gap: 8px }
+  .replay-grid { grid-template-columns: 1fr; padding: 14px; gap: 16px }
+  .replay-plot { --plot-height: 92px }
+  .replay-readout { margin: 9px 0 }
+  .replay-tools { gap: 6px 10px }
+  .replay-tools label { flex-basis: 100%; max-width: none }
+  #copyReplay { font-size: 12px; padding-inline: 8px }
+  #replaySwing { flex: 1; font-size: 12px }
+  #replayTeams, #replayChange, #replayFinish, #replayNeed { font-size: 12px }
   #replayScores div { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; gap: 8px }
   #replayScores strong { font-size: 18px }
   #chaseCheck .line { gap: 2px 12px }

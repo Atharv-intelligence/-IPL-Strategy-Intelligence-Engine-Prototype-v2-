@@ -1,7 +1,8 @@
 // Run with node --test tests/simulator.cjs. No browser or packages required.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {simulate} = require("../docs/simulator.js");
+const {readFileSync} = require("node:fs");
+const {simulate, replayChase} = require("../docs/simulator.js");
 
 const phases = events => [0, 1, 2].map(() => ({events}));
 function fixture(events = [[1, 1, 0, 1]]) {
@@ -161,4 +162,91 @@ test("reject invalid teams, malformed options, missing league data and endless e
   }
   assert.throws(() => simulate(fixture([]), "A", "B"), /Missing league/);
   assert.throws(() => simulate(fixture([[1, 0, 0, 1]]), "A", "B"), /could not finish/);
+});
+
+test("replay uses the score so far and earlier records, independent of how the chase ends", () => {
+  const history = {
+    bat: [[4, 1, 0, 40]], bowl: [[0, 1, 1, 20]],
+    league: [[1, 1, 0, 5], [4, 1, 0, 2], [0, 1, 1, 1]],
+  };
+  const row = {history, target: 170, trials: 500, overs: [
+    {runs: 120, wickets: 4, balls: 90},
+    {runs: 132, wickets: 5, balls: 96, bowlers: ["X"]},
+    {runs: 171, wickets: 5, balls: 102},
+  ]};
+  const original = structuredClone(row);
+  const points = replayChase(row);
+  assert.deepEqual(row, original);
+  assert.deepEqual(replayChase(row), points);
+  const alternate = {...row, result: "first", team_wins: 0, league_wins: 0, overs: [
+    ...row.overs.slice(0, 2), {runs: 133, wickets: 10, balls: 101},
+  ]};
+  assert.deepEqual(replayChase(alternate).slice(0, 2), points.slice(0, 2));
+  assert.ok(!Object.hasOwn(points[1], "bowlers"));
+  assert.deepEqual(points.at(-1), {...row.overs.at(-1), teamWins: null, leagueWins: null});
+});
+
+test("a winning extra may finish the replay without advancing the legal ball count", () => {
+  const history = {bat: [], bowl: [], league: [[1, 1, 0, 3]]};
+  const overs = [{runs: 149, wickets: 3, balls: 90}, {runs: 150, wickets: 3, balls: 90}];
+  assert.deepEqual(replayChase({history, target: 150, trials: 2, overs}), [
+    {...overs[0], teamWins: 2, leagueWins: 2},
+    {...overs[1], teamWins: null, leagueWins: null},
+  ]);
+});
+
+test("reject malformed replay histories, skipped overs and play after the result", () => {
+  const history = {bat: [], bowl: [], league: [[1, 1, 0, 3]]};
+  const start = {runs: 110, wickets: 3, balls: 90};
+  const end = {runs: 120, wickets: 3, balls: 94};
+  const row = {history, target: 120, trials: 5, overs: [start, end]};
+  for (const bad of [
+    {trials: 0}, {target: 1.5}, {history: null}, {history: {...history, league: []}},
+    {history: {...history, bat: [[1, 2, 0, 5]]}}, {history: {...history, bowl: [[1, 1, 0, -1]]}},
+    {overs: [start]}, {overs: [start, {...start, balls: 96}]},
+    {overs: [start, {...end, balls: 97}]}, {overs: [start, end, end]},
+    {overs: [{...start, wickets: 10}, end]}, {overs: [start, {...end, wickets: 2}]},
+  ]) assert.throws(() => replayChase({...row, ...bad}), RangeError);
+});
+
+test("both models reproduce the 55 published replays and match the simulator at all 223 active scores", () => {
+  const script = readFileSync(require.resolve("../docs/team-data.js"), "utf8");
+  const seasons = JSON.parse(script.slice(script.indexOf("{"), script.lastIndexOf("}") + 1));
+  const rows = seasons["2025"].chaseReplay;
+  assert.equal(rows.length, 55);
+  let active = 0;
+  const changes = [];
+  for (const row of rows) {
+    const points = replayChase(row);
+    // Construct regular season inputs for the main simulation API. Other phases
+    // keep the fixture default so an incorrect phase would sample different data.
+    const league = fixture(), teams = fixture();
+    league.league[1][2].events = teams.league[1][2].events = row.history.league;
+    teams.teams.B.bat[1][2].events = row.history.bat;
+    teams.teams.A.bowl[1][2].events = row.history.bowl;
+    for (const [i, p] of points.slice(0, -1).entries()) {
+      active++;
+      if (i) changes.push([row.match_id, p.balls / 6, p.teamWins - points[i - 1].teamWins]);
+      assert.equal(p.balls, 90 + 6 * i);
+      const options = {start: row.overs[i], target: row.target, trials: row.trials, seed: 2025};
+      assert.equal(p.teamWins, simulate(teams, "A", "B", options).secondWins);
+      assert.equal(p.leagueWins, simulate(league, "A", "B", options).secondWins);
+    }
+    assert.deepEqual(points[0], {
+      runs: row.runs, wickets: row.wickets, balls: 90,
+      teamWins: row.team_wins, leagueWins: row.league_wins,
+    }, String(row.match_id));
+    assert.deepEqual(points.at(-1), {
+      runs: row.end_runs, wickets: row.end_wickets, balls: row.end_balls,
+      teamWins: null, leagueWins: null,
+    }, String(row.match_id));
+    if (row.match_id === 1473511) {
+      assert.deepEqual(points.map(p => p.teamWins), [290, 613, 261, 20, 5, null]);
+      assert.deepEqual(points.map(p => p.leagueWins), [188, 484, 215, 11, 4, null]);
+    }
+  }
+  assert.equal(active, 223);
+  assert.equal(changes.length, 168);
+  changes.sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+  assert.deepEqual(changes[0], [1473479, 19, -2829]); // −56.58 percentage points
 });

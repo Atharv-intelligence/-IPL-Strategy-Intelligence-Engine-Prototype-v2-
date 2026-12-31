@@ -74,6 +74,27 @@ The three targets use the same draws with seed 2025. Each trial starts at the su
 
 For a different situation, select **Chase a target** and enter the winning score, current runs, wickets lost and overs played. In cricket notation 15.2 means 92 legal balls, leaving 28. Shared links store the legal ball count. **Start at 0/0** clears the starting score, wickets and overs while keeping the target. A tenth wicket, the 120th legal ball or reaching the target ends play. Fewer wickets in hand can shorten a trial, but the model keeps the same delivery distribution within a phase. It cannot estimate a specific bowler’s impact.
 
+## Which over changed the chase?
+
+[Replay the 24 April chase](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck). Rajasthan needed 40 off 18 against Bengaluru. The 18th over brought 22 runs. The 19th brought one run and two wickets. Rajasthan finished on 194/9 chasing 206.
+
+| After over | Bowler in that over | Rajasthan | Needed | Team + league wins | League-only wins |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 17 | JR Hazlewood | 166/5 | 40 off 18 | 914 (18.28%) | 921 (18.42%) |
+| 18 | B Kumar | 188/5 | 18 off 12 | 3,472 (69.44%) | 3,515 (70.30%) |
+| 19 | JR Hazlewood | 189/7 | 17 off 6 | 643 (12.86%) | 580 (11.60%) |
+
+**The team model’s win share fell by 56.58 percentage points in one over.** This was the largest absolute change among 168 consecutive pairs of active scores. The [bowling comparison](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&innings=2&phase=Death&omitMatch=1473479#bowling) shows how much this game influenced Bengaluru’s season figures. The replay measures the difference between two match situations. It cannot tell us how another bowler would have done.
+
+The chart covers 55 active chases after over 15, 51 after 16, 47 after 17, 42 after 18 and 28 after 19. At each of these 223 scores, the [engine](simulator.js) restarts both models for 5,000 trials using seed 2025. Only regulation deliveries in overs 16–20 of standard chases on earlier dates enter the distributions. In the example, 40 earlier games supplied 848 league deliveries, including 122 with Rajasthan batting and 98 with Bengaluru bowling. The two team samples can overlap. A missing team sample uses league frequencies.
+
+The recorded finish appears separately, including ties, all-outs and part overs. No estimate is made once play ends. Later scores in the same match are related, so the model comparison below uses just one score per match. The [delivery checks](../tests/test_replay_history.py) reconstruct the scorecards, bowlers and event counts. The [simulator checks](../tests/simulator.cjs) compare both models with the regular simulation engine at every active score.
+
+```bash
+python -m unittest discover -s tests -p 'test_replay_history.py'
+node --test tests/simulator.cjs
+```
+
 ## Testing the last five overs
 
 [Inspect all 55 chases](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#chaseCheck) or [read the per-match results](chase-replay.csv). The league-only simulator had the lowest average error. Much of its advantage came from one match.
