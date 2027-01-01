@@ -424,13 +424,48 @@
     return {over, players, player};
   }
 
+  function explainOver(player, over, inputs) {
+    el("inputSample").textContent = `${player.name} · ${year.value} · ${phases[over.phase]} overs defending · ` +
+      `${inputs.deliveries} deliveries, ${player.balls} legal balls across ${player.matches} matches.`;
+    el("chargedRuns").textContent = player.runs;
+    el("creditedWickets").textContent = player.wickets;
+    el("teamRuns").textContent = inputs.runs;
+    el("teamWickets").textContent = inputs.wickets;
+    const bar = el("inputWeights"), legend = el("inputBlend");
+    bar.replaceChildren();
+    legend.replaceChildren();
+    for (const [label, weight, colour] of [
+      [code(second.value) + " batting", inputs.batting, "side-b"],
+      [code(first.value) + " bowling", inputs.defence, "defence"],
+      [player.name, inputs.direct, "side-a"],
+    ]) {
+      const segment = document.createElement("span");
+      segment.className = colour;
+      segment.style.width = (100 * weight) + "%";
+      bar.append(segment);
+      const entry = document.createElement("strong");
+      entry.className = colour;
+      const value = document.createElement("span");
+      value.textContent = (100 * weight).toFixed(1) + "%";
+      entry.append(label, value);
+      legend.append(entry);
+    }
+    legend.append(`These are weights for each delivery in over ${over.number}. The team records include league data. ` +
+      "The bowler also contributes to the team record." +
+      (over.number < 20 ? " The team mix resumes after this over." : ""));
+    el("inputAudit").hidden = !loadedChase;
+    el("auditCommand").textContent = loadedChase
+      ? `python -m analytics.bowling_check --match ${loadedChase.match_id} --after ${over.number - 1}` : "";
+  }
+
   function showBowlerComparison(choice, result, goal, simulate) {
     const {player, players} = choice;
     const side = code(first.value);
     const share = n => (100 * n / trials).toFixed(2) + "%";
-    const count = events => events.reduce((sum, e) => sum + e[3], 0);
-    el("overDelta").hidden = !player;
+    el("overDelta").hidden = el("overInputs").hidden = !player;
     if (player) {
+      const inputs = IPLSimulator.bowlerInputs(player.events);
+      explainOver(player, choice.over, inputs);
       const {baselineWins, delta, se} = result.comparison;
       el("overShift").textContent = `${side} simulated win share`;
       el("overBaseline").textContent = share(baselineWins);
@@ -438,8 +473,8 @@
       el("overEstimate").textContent = share(result.firstWins);
       el("overPoints").textContent = `${delta > 0 ? "+" : ""}${(100 * delta).toFixed(2)} percentage points`;
       el("overEvidence").textContent = `${player.balls} legal balls in ${player.matches} matches · ` +
-        `${rate(player).toFixed(2)} economy · ${player.wickets} wickets`;
-      el("overNoise").textContent = `${count(player.events)} deliveries blended with 60 team events. ` +
+        `${rate(player).toFixed(2)} economy · ${player.wickets} credited wicket${player.wickets === 1 ? "" : "s"}`;
+      el("overNoise").textContent = `${inputs.deliveries} deliveries blended with ${inputs.prior} team events. ` +
         `Standard error of the change · ${(100 * se).toFixed(2)} points. ` +
         (Math.abs(delta) <= 2 * se ? "This gap may be simulation noise." : "Limited player history adds uncertainty.");
     }

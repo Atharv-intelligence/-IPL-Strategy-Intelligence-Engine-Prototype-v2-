@@ -47,3 +47,28 @@ After installing the [app requirements](../README.md#run-the-streamlit-app), run
 the app’s Python calculations across four phase settings and three innings
 settings, including pairs with zero balls faced. Both implementations use
 the same raw records, so agreement checks the calculations only.
+
+## Check the next bowler
+
+[Give Yash Dayal the 19th over](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473479&after=18&bowler=Yash+Dayal#simulator) and open **How this over is modelled**. Rajasthan need 18 off 12. Why does the simulator show 67 runs and four wickets when Dayal conceded 64 and took three?
+
+Rebuild the selection from the raw 2025 deliveries, match dates and chase targets. The [runner](../analytics/bowling_check.py) uses only the Python standard library, executes [one SQLite query](../analytics/bowling_options.sql) in memory and filters its output to your chosen score.
+
+```bash
+python -m analytics.bowling_check --match 1473479 --after 18
+python -m analytics.bowling_check --match 1473479 --after 19
+```
+
+| After 18 overs | Used | Status | Legal / all deliveries | Bowler runs / wickets | Team runs / wickets | Direct weight if selected |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| B Kumar | 4/4 | Both limits | 48 / 49 | 104 / 3 | 104 / 3 | — |
+| JR Hazlewood | 3/4 | Available | 47 / 49 | 89 / 5 | 90 / 5 | 22.5% |
+| Yash Dayal | 2/4 | Available | 35 / 37 | 64 / 3 | 67 / 4 | 19.1% |
+
+**Two time windows matter.** The score and overs used stop at the selected over. Kumar bowled the 18th and has used all four. After the 19th, Hazlewood has also finished his fourth, leaving Dayal as the only qualifying choice. The other columns use the full season, including later deliveries, for overs 16–20 while defending. This is a retrospective comparison.
+
+**Reconcile Dayal’s figures.** One bye and a run-out in over 20 of match 1473479, plus two leg-byes in over 18 of match 1473511, account for the difference. A five-wide delivery and a no-ball each consume zero legal balls. His sample has 37 deliveries and 35 legal balls. The [simulator](simulator.js) gives the batting side half the weight. It blends Dayal’s 37 deliveries with 60 team events for the other half. His direct weight is **0.5 × 37 / 97 = 19.1%** of the delivery distribution. He also contributes to the team record. [See the simulated win shares](team-analysis.md#who-can-bowl-the-19th).
+
+**Audit all the choices.** The query ranks standard fixtures by date so that both games in a doubleheader have the same number of earlier matches. It builds cumulative scores, counts distinct overs per bowler and checks the previous over. It keeps players with at least 24 legal balls in three or more matches. The picker sets aside players yet to bowl because their participation is uncertain. The query uses the default shortlist before any manual exclusions.
+
+Run `python -m unittest discover -s tests -p "test_bowling_check.py" -v`. The [tests](../tests/test_bowling_check.py) reconcile 603 options across 223 scores with the bundled browser data. Of these options, 318 are available, 73 have yet to bowl and 212 fail at least one bowling limit. These checks verify the simulation inputs. They do not establish how a different bowler would have performed.

@@ -16,8 +16,22 @@ const IPLSimulator = (() => {
     return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
   }
 
+  const count = rows => rows.reduce((sum, row) => sum + row[3], 0);
+  const individualWeight = n => 0.5 / (n + PLAYER_PRIOR);
+
+  // Use the same delivery counts and weights for the explanation and the draw.
+  // A scoreboard event can include runs or a wicket outside the bowler's figures.
+  function bowlerInputs(events) {
+    const deliveries = count(events);
+    const direct = deliveries * individualWeight(deliveries);
+    return {
+      deliveries, direct, defence: 0.5 - direct, batting: 0.5, prior: PLAYER_PRIOR,
+      runs: events.reduce((sum, [runs, , , n]) => sum + runs * n, 0),
+      wickets: events.reduce((sum, [, , wicket, n]) => sum + wicket * n, 0),
+    };
+  }
+
   function sampler(batting, bowling, league, player = []) {
-    const count = rows => rows.reduce((sum, row) => sum + row[3], 0);
     const total = count(league);
     if (!total) throw new RangeError("Missing league deliveries for this innings and phase.");
 
@@ -26,7 +40,7 @@ const IPLSimulator = (() => {
     const batWeight = 0.5 / (count(batting) + PRIOR);
     // For a chosen over, blend the bowler's delivery history with 60
     // events from the usual smoothed defence. The batting half stays fixed.
-    const playerWeight = 0.5 / (count(player) + PLAYER_PRIOR);
+    const playerWeight = individualWeight(count(player));
     const bowlWeight = PLAYER_PRIOR * playerWeight / (count(bowling) + PRIOR);
     const events = [];
     function add(rows, weight) {
@@ -215,7 +229,7 @@ const IPLSimulator = (() => {
     });
   }
 
-  return {simulate, phaseIndex, replayChase, nextOver};
+  return {simulate, phaseIndex, replayChase, nextOver, bowlerInputs};
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = IPLSimulator;

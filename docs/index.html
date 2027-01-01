@@ -262,6 +262,24 @@
               <div class="scroll"><table id="overTable" aria-label="Simulated wins and ties by next bowler"></table></div>
               <p class="team-caption">All options use the same starting score and seed. Only the selected over changes. The team mix is the full-season reference.</p>
             </details>
+            <details id="overInputs" hidden>
+              <summary>How this over is modelled</summary>
+              <p class="team-caption" id="inputSample"></p>
+              <table aria-label="Bowler figures and team score on the same deliveries">
+                <thead><tr><th>Record</th><th>Runs</th><th>Wickets</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Bowler</th><td id="chargedRuns"></td><td id="creditedWickets"></td></tr>
+                  <tr><th scope="row">Scoreboard</th><td id="teamRuns"></td><td id="teamWickets"></td></tr>
+                </tbody>
+              </table>
+              <p class="team-caption">The simulator samples the scoreboard, including byes, leg-byes and run-outs. These can change the score without counting against the bowler or earning a wicket.</p>
+              <div id="inputWeights" aria-hidden="true"></div>
+              <p class="team-caption" id="inputBlend"></p>
+              <div id="inputAudit" hidden>
+                <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/sql.md#check-the-next-bowler" target="_blank" rel="noopener">Verify these figures in SQLite ↗</a>
+                <code id="auditCommand"></code>
+              </div>
+            </details>
           </section>
           <p class="team-caption" id="simCaption"></p>
           <p class="team-caption" id="finalContext" hidden>2025 final · The chart compares one simulated finish with the actual chase. The simulation uses the whole season, including this final.</p>

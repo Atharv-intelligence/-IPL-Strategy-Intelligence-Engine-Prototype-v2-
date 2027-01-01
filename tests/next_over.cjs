@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
-const {simulate, nextOver} = require("../docs/simulator");
+const {simulate, nextOver, bowlerInputs} = require("../docs/simulator");
 const {eligible} = require("../docs/bowling");
 
 const data = readFileSync(require.resolve("../docs/team-data.js"), "utf8");
@@ -11,6 +11,27 @@ const season = seasons["2025"];
 const rcb = "Royal Challengers Bengaluru", punjab = "Punjab Kings";
 const finalOver = {target: 191, start: {runs: 178, wickets: 5, balls: 114}};
 const run = opts => simulate(season, rcb, punjab, {...finalOver, ...opts});
+
+test("delivery weights use all deliveries and preserve scoreboard outcomes", () => {
+  const dayal = season.teams[rcb].bowlers[1][2].find(p => p.name === "Yash Dayal");
+  assert.deepEqual([dayal.balls, dayal.runs, dayal.wickets], [35, 64, 3]);
+  const sample = bowlerInputs(dayal.events);
+  assert.deepEqual([sample.deliveries, sample.runs, sample.wickets, sample.prior], [37, 67, 4, 60]);
+  assert.ok(Math.abs(sample.direct - 0.5 * 37 / 97) < 1e-12);
+  assert.ok(Math.abs(sample.defence - 0.5 * 60 / 97) < 1e-12);
+  assert.equal(sample.batting, 0.5);
+  for (const year of Object.values(seasons)) {
+    for (const team of Object.values(year.teams)) {
+      for (const p of team.bowlers[1].flat()) {
+        const weights = bowlerInputs(p.events);
+        assert.equal(weights.batting + (weights.defence + weights.direct), 1);
+        assert.ok(weights.direct > 0 && weights.direct < 0.5);
+        assert.ok(weights.deliveries >= p.balls);
+        assert.ok(weights.runs >= p.runs && weights.wickets >= p.wickets);
+      }
+    }
+  }
+});
 
 test("the defending side supplies the options for the next complete over", () => {
   for (const [balls, number, phase] of [

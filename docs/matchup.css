@@ -676,6 +676,18 @@ footer span { margin-right: auto }
 .over-shares div + div { border-left: 1px solid var(--rail); padding-left: 12px; color: var(--a) }
 .over-shares strong { display: block; font-size: clamp(21px, 2.2vw, 26px); letter-spacing: -.04em; line-height: 1.3 }
 #overEvidence { font-size: 12px; margin: 8px 0 4px }
+#overInputs { border-top: 1px solid var(--line) }
+#overInputs[open] { padding-bottom: 12px }
+#overInputs table { margin-top: 10px }
+#overInputs tbody tr:last-child { color: var(--a); font-weight: 650 }
+#inputWeights { display: flex; margin-top: 15px; border-radius: 5px; overflow: hidden; height: 9px }
+#inputWeights span { background: currentColor }
+#inputWeights .defence, #inputBlend .defence { color: var(--muted) }
+#inputBlend strong { display: flex; justify-content: space-between; gap: 10px; font-weight: 650; margin-bottom: 4px }
+#inputBlend strong:last-of-type { margin-bottom: 8px }
+#inputAudit { font-size: 12px; padding-top: 12px }
+#inputAudit a { color: var(--a); font-weight: 650 }
+#auditCommand { display: block; margin-top: 6px; padding: 8px; background: var(--field); border-radius: 7px; overflow-wrap: anywhere; user-select: all }
 #overTable { width: 100%; min-width: 0 }
 #overTable th:first-child { white-space: normal; overflow-wrap: anywhere }
 #overTable tr[aria-current] { background: var(--field); color: var(--a) }

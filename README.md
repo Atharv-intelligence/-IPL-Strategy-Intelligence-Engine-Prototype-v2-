@@ -111,6 +111,8 @@ Run `python -m unittest discover -s tests -v` to check the calculations and exer
 
 Run `python -m analytics.sqlite_check --inning 2 --min-balls 38` from the repository root. It uses Python’s standard library and an in-memory SQLite database. The [query](analytics/matchups.sql) calculates Kohli’s chase reference across all bowlers before applying the cutoff. The [walkthrough](docs/sql.md) explains the window function and how to check every matchup against the Python results.
 
+For the Rajasthan chase, run `python -m analytics.bowling_check --match 1473479 --after 18`. The [bowling query](analytics/bowling_options.sql) rebuilds the score, checks who can return and separates a bowler’s figures from team runs and wickets. [Verify the simulation inputs in SQLite](docs/sql.md#check-the-next-bowler).
+
 ## Would a model improve the decision?
 
 I trained the models on 1,095 matches from 2008–2024 and held out **all 74 matches from 2025**. Always estimating one run beat the random forest on mean absolute error (1.194 versus 1.319). The wicket forest ranked dismissals better than the phase rule, but the phase rule narrowly won on Brier score (0.045552 versus 0.045560). The explorer uses historical evidence. You can also rerun the original 2017 benchmark.
