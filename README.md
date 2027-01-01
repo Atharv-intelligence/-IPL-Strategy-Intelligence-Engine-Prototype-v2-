@@ -18,7 +18,7 @@ The browser demo needs no login. For offline use, unzip the download and open `i
 
 With seed 2025, Bengaluru won **57.36%** using the team mix and **53.32%** with Kumar. Dayal’s **57.96%** is close enough to the team mix that the difference could be simulation noise. Check that the bowler is available and has overs left. [See the model, samples and independent probability check](docs/team-analysis.md#who-bowls-the-next-over).
 
-**Try a real decision.** [Defend 18 off 12 against Rajasthan](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473479&after=18&bowler=JR+Hazlewood#simulator). B Kumar has just finished his fourth over. Choose **JR Hazlewood** or **Yash Dayal** for the 19th and compare Bengaluru’s simulated win shares. The gap is only 0.24 percentage points. [Check the bowling limits and uncertainty](docs/team-analysis.md#who-can-bowl-the-19th).
+**Who bowls the 19th?** [Compare JR Hazlewood and Yash Dayal with Rajasthan needing 18 off 12](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473479&after=18&bowler=JR+Hazlewood&compareBowler=Yash+Dayal#simulator). Bengaluru won 12 more times with Hazlewood in 5,000 paired simulations. The gap of **0.24 percentage points** is smaller than the simulation’s standard error of **0.65 points**. That’s too close to recommend either bowler. Try **Swap**, or choose **Team mix** under **Compare with**. [Check the calculation](docs/team-analysis.md#comparing-two-bowlers-directly).
 
 ## Which over changed the chase?
 

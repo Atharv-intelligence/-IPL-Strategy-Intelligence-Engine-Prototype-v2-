@@ -130,7 +130,9 @@ const IPLSimulator = (() => {
     }
   }
 
-  function simulate(season, first, second, {seed = 2025, trials = 5000, target = null, start, bowler = null} = {}) {
+  function simulate(season, first, second, {
+    seed = 2025, trials = 5000, target = null, start, bowler = null, compareBowler = null,
+  } = {}) {
     if (!season?.teams || first === second ||
         !Object.hasOwn(season.teams, first) || !Object.hasOwn(season.teams, second)) {
       throw new RangeError("Choose two different teams from this season.");
@@ -152,15 +154,19 @@ const IPLSimulator = (() => {
     }
 
     if (bowler !== null && target === null) throw new RangeError("Choose a bowler in chase mode.");
+    if (compareBowler !== null && (bowler === null || bowler === compareBowler)) {
+      throw new RangeError("Choose two different bowlers to compare.");
+    }
     const plan = bowler === null ? null : overPlan(season, first, second, start, bowler);
+    const reference = compareBowler === null ? null : overPlan(season, first, second, start, compareBowler);
     const opening = target === null ? prepare(season, first, second, 0) : null;
     const chasing = prepare(season, second, first, 1);
-    return runTrials(opening, chasing, seed, trials, target, start, plan);
+    return runTrials(opening, chasing, seed, trials, target, start, plan, reference);
   }
 
-  function runTrials(opening, chasing, seed, trials, target, start, plan) {
+  function runTrials(opening, chasing, seed, trials, target, start, plan, reference) {
     let firstWins = 0, secondWins = 0, ties = 0, sample;
-    let baselineWins = 0, changed = 0;
+    let baselineWins = 0, selectedOnly = 0, referenceOnly = 0;
     const totals = [];
     for (let trial = 0; trial < trials; trial++) {
       const card = opening ? play(opening, Infinity, seed, trial * 2, trial === 0) : null;
@@ -168,12 +174,13 @@ const IPLSimulator = (() => {
       const goal = target ?? (card.runs + 1);
       const chase = play(chasing, goal, seed, trial * 2 + 1, trial === 0, start, plan);
       if (plan) {
-        // Replay the original team mix with the same per-trial random draws.
+        // Use the same per-trial draws for the other bowler or the team mix.
         // A tie counts as neither a defensive win nor a successful chase.
-        const baseline = play(chasing, goal, seed, trial * 2 + 1, false, start);
+        const baseline = play(chasing, goal, seed, trial * 2 + 1, false, start, reference);
         const defended = baseline.runs < goal - 1;
         if (defended) baselineWins++;
-        if (defended !== (chase.runs < goal - 1)) changed++;
+        if (defended && chase.runs >= goal - 1) referenceOnly++;
+        if (!defended && chase.runs < goal - 1) selectedOnly++;
       }
       if (chase.runs >= goal) secondWins++;
       else if (chase.runs === goal - 1) ties++;
@@ -185,9 +192,11 @@ const IPLSimulator = (() => {
     const result = {firstWins, secondWins, ties, scores, sample};
     if (plan) {
       // Per-pair difference D is -1, 0 or 1, so sum(D²) = changed.
+      const changed = selectedOnly + referenceOnly;
       const delta = (firstWins - baselineWins) / trials;
       const se = trials > 1 ? Math.sqrt(Math.max(0, changed / trials - delta * delta) / (trials - 1)) : null;
       result.comparison = {baselineWins, delta, se};
+      if (reference) Object.assign(result.comparison, {selectedOnly, referenceOnly});
     }
     return result;
   }

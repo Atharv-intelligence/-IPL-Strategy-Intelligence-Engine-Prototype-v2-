@@ -118,6 +118,16 @@ For a different situation, select **Chase a target** and enter the winning score
 
 **Try another chase.** Open a [replay](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck), choose an over and press **Try this score with full-season data**. **Copy scenario link** keeps the match, over and choice. **Remove match limits** keeps the score and lets you try a hypothetical bowling plan. Changing the teams or score also switches to a custom chase. The [raw checks](../tests/test_replay_history.py) reconstruct the spells, and the [browser engine tests](../tests/bowling.cjs) check split overs, exclusions and every active score.
 
+### Comparing two bowlers directly
+
+[Put Hazlewood and Dayal side by side](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473479&after=18&bowler=JR+Hazlewood&compareBowler=Yash+Dayal#simulator). Choose a bowler under **Your pick**, then use **Compare with** to select another eligible bowler. **Swap** reverses the comparison. **Copy scenario link** saves both choices and the seed. With only one eligible bowler, the comparison uses the team mix.
+
+The simulator plays each chase twice with the same random draws. Only the bowler for over 19 changes. In 5,000 pairs with seed 2025, Bengaluru won with both options 677 times, only with Hazlewood 542 times, only with Dayal 530 times and with neither 3,251 times. A regulation tie counts as a win for neither team.
+
+The difference is **(542 − 530) / 5,000 = 0.24 percentage points** in Hazlewood’s favour. Each pair contributes +1, −1 or 0 to the win difference. Using those paired results gives a standard error of `100 × sqrt(((542 + 530) / 5000 − (12 / 5000)²) / 4999)`, or **0.65 percentage points**. The gap is too small to distinguish from simulation noise. The [tests](../tests/next_over.cjs) check both directions and the treatment of ties.
+
+This error measures variation from random draws only. Both records include the match itself and later games. These simulations cannot establish what would have happened if a different bowler had come on.
+
 ## Which over changed the chase?
 
 [Replay the 24 April chase](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck). Rajasthan needed 40 off 18 against Bengaluru. The 18th over brought 22 runs. The 19th brought one run and two wickets. Rajasthan finished on 194/9 chasing 206.

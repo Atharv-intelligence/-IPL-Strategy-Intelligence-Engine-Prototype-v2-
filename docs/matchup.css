@@ -655,6 +655,11 @@ footer span { margin-right: auto }
 #tryCaptain { color: var(--a) }
 #overChoice { border-radius: 12px; border: 1px solid var(--rail); background: var(--bg); padding: 13px 16px 3px; margin: 12px 0 }
 #overTitle { color: var(--text); font-size: 14px }
+#overChoice > .line { min-height: 30px; gap: 3px 10px }
+#swapBowlers { min-height: 32px; color: var(--a); font-size: 12px }
+#swapBowlers:hover { text-decoration: underline }
+.bowler-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr)); gap: 9px 12px; margin-top: 6px }
+.bowler-picks select { padding-inline: 9px 27px; background-position: right 8px center }
 #overBowler { color: var(--a); font-size: 15px }
 #overHint { margin: 7px 0 }
 #overLimits { margin-top: 10px; font-size: 12px }
@@ -672,10 +677,14 @@ footer span { margin-right: auto }
 #overDelta .line { gap: 5px 10px }
 #overShift { font-size: 14px; letter-spacing: -.02em }
 #overPoints { background: var(--field); padding: 3px 8px; color: var(--text); font-weight: 650; font-size: 12px; border-radius: 6px }
-.over-shares { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 12px }
-.over-shares div + div { border-left: 1px solid var(--rail); padding-left: 12px; color: var(--a) }
+.over-shares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere }
+.over-shares div:first-child { color: var(--a) }
+.over-shares div + div { border-left: 1px solid var(--rail); padding-left: 12px }
+.over-shares small { display: block; color: var(--muted); font-size: 11px }
+.over-shares small:empty { display: none }
 .over-shares strong { display: block; font-size: clamp(21px, 2.2vw, 26px); letter-spacing: -.04em; line-height: 1.3 }
 #overEvidence { font-size: 12px; margin: 8px 0 4px }
+#pairedCounts { border-left: 2px solid var(--b); padding-left: 10px }
 #overInputs { border-top: 1px solid var(--line) }
 #overInputs[open] { padding-bottom: 12px }
 #overInputs table { margin-top: 10px }
@@ -772,6 +781,7 @@ footer span { margin-right: auto }
   .team-grid .panel { padding-block: 15px 10px }
   .modes button { font-size: 12px; min-height: 40px }
   .phase-row { grid-template-columns: 87px 1fr 46px; gap: 7px; font-size: 11px }
+  #overBowler, #compareBowler { font-size: 13px }
   .phase-row strong { font-size: 12px }
   .phase .line span, .team-caption, #requiredRate { font-size: 11px }
   #phaseMetric { width: 100%; min-height: 40px }

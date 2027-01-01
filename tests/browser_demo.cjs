@@ -520,12 +520,27 @@ async function check(browser, width, demo) {
   // The choice affects one complete over, and survives a shared scenario.
   await page.click("#tryCaptain");
   const picker = page.locator("#overBowler");
+  const alternative = page.locator("#compareBowler");
   await contains("overTitle", "RCB", "over 20", "Death");
   assert.equal(await picker.inputValue(), "B Kumar");
   assert.deepEqual(await picker.locator("option").allTextContents(),
     ["Team mix", "B Kumar", "JR Hazlewood", "Yash Dayal"]);
   await contains("overDelta", "57.36%", "53.32%", "-4.04 percentage points");
   await contains("outcome", "2,666 wins", "364 ties", "1,970 wins");
+  assert.deepEqual(await alternative.locator("option").allTextContents(),
+    ["Team mix", "JR Hazlewood", "Yash Dayal"]);
+  await select("compareBowler", "Yash Dayal");
+  await contains("overDelta", "B Kumar", "Yash Dayal", "-4.64 percentage points", "232 fewer wins");
+  await contains("overNoise", "0.87 points");
+  await contains("outcome", "2,666 wins", "364 ties", "1,970 wins");
+  await page.click("#swapBowlers");
+  await contains("overPoints", "+4.64 percentage points");
+  await contains("outcome", "2,898 wins");
+  await page.getByRole("checkbox", {name: "B Kumar"}).uncheck();
+  assert.equal(await alternative.inputValue(), "");
+  assert.equal(await picker.inputValue(), "Yash Dayal");
+  await contains("overDelta", "Team mix", "+0.60 percentage points");
+  await page.click("#tryCaptain");
   await page.click("#overCompare summary");
   await page.locator("#overTable tbody").waitFor();
   await contains("overTable", "57.36%", "53.32%", "54.88%", "57.96%");
@@ -545,6 +560,7 @@ async function check(browser, width, demo) {
   await page.click("#copyScenario");
   const captain = new URL(await fallback.inputValue());
   assert.equal(captain.searchParams.get("bowler"), "Yash Dayal");
+  assert.ok(!captain.searchParams.has("compareBowler"));
   assert.equal(captain.hash, "#simulator");
   const sameScore = await snapshot();
   await page.goto(demo + captain.search + captain.hash);
@@ -552,6 +568,7 @@ async function check(browser, width, demo) {
   assert.equal(await picker.inputValue(), "Yash Dayal");
   await select("overBowler", "");
   assert.ok(await page.locator("#overDelta").isHidden());
+  assert.ok(await alternative.isHidden());
   assert.ok(await page.locator("#overInputs").isHidden());
   await contains("outcome", "2,868 wins", "343 ties", "1,789 wins");
   await select("overBowler", "Yash Dayal");
@@ -743,13 +760,24 @@ async function check(browser, width, demo) {
   const choices = () => picker.locator("option").allTextContents();
   assert.deepEqual(await choices(), ["Team mix", "Yash Dayal"]);
   await contains("limitsList", "JR Hazlewood", "Last over · At limit", "Yash Dayal", "2 left");
+  await select("overBowler", "Yash Dayal");
+  assert.ok(await alternative.isHidden());
+  assert.ok(await page.locator("#swapBowlers").isHidden());
   await page.click("#tryDefence");
   await contains("requiredRate", "RR need 18 from 12");
   await contains("limitsTitle", "24 Apr 2025");
   await contains("limitsList", "B Kumar", "4/4", "Last over · At limit", "3/4", "2/4");
   assert.deepEqual(await choices(), ["Team mix", "JR Hazlewood", "Yash Dayal"]);
+  assert.deepEqual(await alternative.locator("option").allTextContents(), ["Team mix", "Yash Dayal"]);
+  assert.equal(await alternative.inputValue(), "Yash Dayal");
+  await contains("overDelta", "24.14%", "24.38%", "+0.24 percentage points", "12 more wins", "0.65 points");
+  await contains("pickSample", "47 legal balls", "5 matches");
+  await contains("referenceSample", "35 legal balls", "5 matches");
+  await select("compareBowler", "");
   await contains("overDelta", "24.82%", "24.38%", "-0.44 percentage points");
+  await select("compareBowler", "Yash Dayal");
   await page.click("#overInputs summary");
+  await contains("pairedCounts", "JR Hazlewood in 542 pairs", "Yash Dayal in 530");
   await contains("inputSample", "JR Hazlewood", "49 deliveries");
   await contains("inputBlend", "22.5%", "over 19");
   await contains("auditCommand", "python -m analytics.bowling_check --match 1473479 --after 18");
@@ -760,6 +788,9 @@ async function check(browser, width, demo) {
   assert.doesNotMatch(await text("overTable"), /B Kumar/);
   await select("overBowler", "Yash Dayal");
   await contains("overEstimate", "24.14%");
+  assert.equal(await alternative.inputValue(), "JR Hazlewood");
+  await contains("overDelta", "-0.24 percentage points", "12 fewer wins", "simulation noise");
+  await contains("pairedCounts", "Yash Dayal in 530 pairs", "JR Hazlewood in 542");
   assert.deepEqual(await records(), ["64", "3", "67", "4"]);
   await contains("inputBlend", "19.1%", "30.9%");
   await noOverflow();
@@ -768,14 +799,22 @@ async function check(browser, width, demo) {
   const linked = new URL(await fallback.inputValue());
   assert.equal(linked.searchParams.get("fixture"), "1473479");
   assert.equal(linked.searchParams.get("after"), "18");
+  assert.equal(linked.searchParams.get("compareBowler"), "JR Hazlewood");
+  await page.click("#copyBowling");
+  const compareLink = new URL(await page.inputValue("#bowlingUrl"));
+  assert.equal(compareLink.hash, "#bowling");
+  assert.equal(compareLink.search, linked.search);
   assert.equal(linked.hash, "#simulator");
   await page.goto(demo + linked.search + linked.hash);
   await contains("overEstimate", "24.14%");
+  await contains("overDelta", "-0.24 percentage points", "0.65 points");
   await page.click("#rerun");
+  assert.equal(await alternative.inputValue(), "JR Hazlewood");
   assert.deepEqual(await choices(), ["Team mix", "JR Hazlewood", "Yash Dayal"]);
   await page.getByRole("checkbox", {name: "Yash Dayal"}).uncheck();
   assert.deepEqual(await choices(), ["Team mix", "JR Hazlewood"]);
   assert.equal(await picker.inputValue(), "");
+  assert.equal(await alternative.inputValue(), "");
   await page.click("#customChase");
   assert.deepEqual(await choices(), ["Team mix", "B Kumar", "JR Hazlewood"]);
   assert.ok(await page.locator("#overLimits").isHidden());
@@ -792,6 +831,11 @@ async function check(browser, width, demo) {
     await page.click("#freshChase");
     assert.ok(await page.locator("#overLimits").isHidden());
     for (const invalid of ["fixture=1473479&after=18&bowler=B+Kumar", "fixture=1473479&after=18&runs=165",
+                           "fixture=1473479&after=18&compareBowler=Yash+Dayal",
+                           "fixture=1473479&after=18&bowler=Yash+Dayal&compareBowler=B+Kumar",
+                           "fixture=1473479&after=18&bowler=Yash+Dayal&compareBowler=Yash+Dayal",
+                           "fixture=1473479&after=18&bowler=Yash+Dayal&compareBowler=JR+Hazlewood&out=JR+Hazlewood",
+                           "fixture=1473479&after=18&bowler=Yash+Dayal&compareBowler=&compareBowler=JR+Hazlewood",
                            "fixture=1473479&after=17&after=18", "fixture=1473479&fixture=1473511&after=18",
                            "fixture=1473468&after=16", "fixture=1473479", "after=16", "fixture=0&after=15"]) {
       await page.goto(demo + "?" + invalid + "#simulator");

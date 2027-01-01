@@ -110,6 +110,58 @@ test("RCB defending 13 off six reproduces the table and paired change", () => {
   assert.deepEqual(run({}), baseline);
 });
 
+test("direct comparisons need two distinct defending records for the same over", () => {
+  const bowler = "Yash Dayal", compareBowler = "B Kumar";
+  for (const options of [
+    {compareBowler}, {bowler, compareBowler: bowler}, {bowler, compareBowler: "Unknown"},
+    {bowler, compareBowler: "Arshdeep Singh"}, {bowler, compareBowler, target: null, start: undefined},
+    {bowler, compareBowler, start: {runs: 178, wickets: 5, balls: 115}},
+  ]) assert.throws(() => run(options), RangeError);
+  assert.deepEqual(run({bowler, compareBowler: null}), run({bowler}));
+});
+
+test("Rajasthan needing 18 off 12 compares paired defences symmetrically", () => {
+  const match = season.chaseReplay.find(r => r.match_id === 1473479);
+  const {runs, wickets, balls} = match.overs[3];
+  assert.deepEqual([runs, wickets, balls, match.target], [188, 5, 108, 206]);
+  const compare = (bowler, compareBowler) => simulate(season, match.first, match.second, {
+    target: match.target, start: {runs, wickets, balls}, bowler, compareBowler,
+  });
+  const a = "JR Hazlewood", b = "Yash Dayal";
+  const forward = compare(a, b), reverse = compare(b, a);
+  assert.deepEqual(forward, compare(a, b));
+  for (const [result, bowler, other, wins, only, opposite] of [
+    [forward, a, reverse, 1219, 542, 530], [reverse, b, forward, 1207, 530, 542],
+  ]) {
+    const {comparison, ...selected} = result;
+    const solo = compare(bowler);
+    assert.deepEqual({...selected, comparison: solo.comparison}, solo);
+    assert.equal(result.firstWins, wins);
+    assert.equal(comparison.baselineWins, other.firstWins);
+    assert.equal(comparison.selectedOnly, only);
+    assert.equal(comparison.referenceOnly, opposite);
+    const mean = (only - opposite) / 5000;
+    assert.equal(comparison.delta, mean);
+    // Calculate sample error from the three observed paired differences.
+    const ss = only * (1 - mean) ** 2 + opposite * (-1 - mean) ** 2 +
+      (5000 - only - opposite) * mean ** 2;
+    assert.ok(Math.abs(comparison.se - Math.sqrt(ss / (4999 * 5000))) < 1e-12);
+  }
+});
+
+test("last-over comparison keeps a regulation tie separate from a successful defence", () => {
+  const bowler = "Yash Dayal", compareBowler = "B Kumar";
+  const {firstWins, comparison} = run({bowler, compareBowler});
+  assert.equal(firstWins, 2898);
+  assert.equal(comparison.baselineWins, 2666);
+  assert.deepEqual([comparison.selectedOnly, comparison.referenceOnly], [1065, 833]);
+  assert.equal(comparison.delta, 0.0464);
+  const one = {trials: 1, seed: 17};
+  assert.equal(run({...one, bowler: compareBowler}).ties, 1);
+  assert.deepEqual(run({...one, bowler, compareBowler}).comparison,
+    {baselineWins: 0, delta: 1, se: null, selectedOnly: 1, referenceOnly: 0});
+});
+
 // Independent enumerator for the last over: calculate the probability of
 // defending outright by summing every possible next delivery, with memoisation.
 function exactDefence(player) {

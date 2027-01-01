@@ -238,13 +238,19 @@
         <p id="scenarioWarning" role="alert" hidden>This link has invalid settings. Showing the default 2025 match.</p>
         <div id="simulation">
           <section id="overChoice" aria-labelledby="overTitle" hidden>
-            <label for="overBowler" id="overTitle">Next over</label>
-            <select id="overBowler" aria-describedby="overHint"></select>
+            <div class="line">
+              <strong id="overTitle">Next over</strong>
+              <button type="button" class="link" id="swapBowlers" aria-label="Swap bowlers" hidden>Swap ⇄</button>
+            </div>
+            <div class="bowler-picks">
+              <label>Your pick<select id="overBowler" aria-describedby="overHint"></select></label>
+              <label id="compareLabel" hidden>Compare with<select id="compareBowler" aria-describedby="overHint"></select></label>
+            </div>
             <div id="overDelta" role="status" hidden>
               <div class="line"><strong id="overShift"></strong><span id="overPoints"></span></div>
               <div class="over-shares">
-                <div>Team mix<strong id="overBaseline"></strong></div>
-                <div><span id="overName"></span><strong id="overEstimate"></strong></div>
+                <div><span id="overName"></span><strong id="overEstimate"></strong><small id="pickSample"></small></div>
+                <div><span id="referenceName"></span><strong id="overBaseline"></strong><small id="referenceSample"></small></div>
               </div>
               <p id="overEvidence"></p>
               <p id="overNoise" class="team-caption"></p>
@@ -275,6 +281,7 @@
               <p class="team-caption">The simulator samples the scoreboard, including byes, leg-byes and run-outs. These can change the score without counting against the bowler or earning a wicket.</p>
               <div id="inputWeights" aria-hidden="true"></div>
               <p class="team-caption" id="inputBlend"></p>
+              <p class="team-caption" id="pairedCounts" hidden></p>
               <div id="inputAudit" hidden>
                 <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/sql.md#check-the-next-bowler" target="_blank" rel="noopener">Verify these figures in SQLite ↗</a>
                 <code id="auditCommand"></code>
@@ -439,7 +446,7 @@
       <summary>How the analysis and simulation work</summary>
       <p>In chase mode you can assign the next complete over to a bowler with at least 24 legal balls across three matches in that phase while defending. The simulator blends the bowler’s deliveries with 60 events from the team’s usual smoothed bowling record. The batting half stays fixed. Byes, run-outs, wides and no-balls affect the simulated score as recorded. It uses the whole season and cannot isolate the bowler’s individual impact.</p>
       <p>When you load a replay score, the picker includes only bowlers already seen in that chase. Anyone who bowled in the previous over or has used four overs sits out. A split over counts for both bowlers. A player making a late first appearance could also be available. Fitness and substitutions are unknown. Editing the score or teams starts a custom scenario where you check availability yourself. The team mix always uses all season records for that phase.</p>
-      <p>The displayed change compares the defending side’s simulated win share with the team mix. The simulation error measures random variation in paired trials. It excludes uncertainty from limited records and model assumptions. The historical replay uses its original team and league models.</p>
+      <p>Choose a bowler, then use <strong>Compare with</strong> to select another eligible bowler or the team mix. The change is your pick’s simulated win share minus the alternative’s for the defending team. Each pair uses the same starting score and random draws. A tie counts as a win for neither side. The standard error measures simulation noise only. It excludes uncertainty from limited records and model assumptions. The historical replay uses its original team and league models.</p>
       <p>Each team’s record covers all opponents in the chosen season, innings and phase. The vertical marker shows the league rate. Runs per over use six legal balls. Wicket and dot rates use 100 legal balls. Super Overs are excluded. Shortened matches keep their recorded deliveries and the usual phase boundaries.</p>
       <p>The phase to review has the highest average of the batting run rate and the opponent’s runs conceded per over, relative to that phase’s league rate. Both sides need at least three matches and 60 legal balls in a phase for this comparison. These are practical cutoffs for small samples.</p>
       <p>Each simulated delivery samples runs, legality and wicket together. The batting and bowling records get equal weight after each is blended with 120 delivery events drawn proportionally from the season’s league record for that innings and phase. That smoothing weight is a modelling choice. Smaller samples rely more on the league.</p>
