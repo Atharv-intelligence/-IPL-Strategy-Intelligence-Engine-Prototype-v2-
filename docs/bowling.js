@@ -1,7 +1,30 @@
-// Compare the same selected bowlers before and after removing a shared match.
+// Bowling comparisons and observed workloads in replayed chases.
 const IPLBowling = (() => {
   "use strict";
   const eligible = p => p.balls >= 24 && p.matches >= 3;
+
+  function usageAt(row, over) {
+    if (!Number.isInteger(over) || over < 15 || over > 19 ||
+        !Array.isArray(row?.openingBowlers) || row.openingBowlers.length !== 14 ||
+        !Array.isArray(row.overs) || row.overs.length > 6 || over - 15 >= row.overs.length - 1) {
+      throw new RangeError("Choose a completed over from 15 to 19 before the chase ends.");
+    }
+    const usage = new Map();
+    for (let n = 1; n <= over; n++) {
+      const names = n < 15 ? row.openingBowlers[n - 1] : row.overs[n - 15]?.bowlers;
+      if (!Array.isArray(names) || !names.length || new Set(names).size !== names.length ||
+          [...names].some(name => typeof name !== "string" || !name.trim())) {
+        throw new RangeError(`Invalid bowling record for over ${n}.`);
+      }
+      // Both participants in a split over use a quota slot.
+      for (const name of names) {
+        const overs = (usage.get(name)?.overs ?? 0) + 1;
+        const previous = n === over;
+        usage.set(name, {name, overs, previous, canBowl: overs < 4 && !previous});
+      }
+    }
+    return [...usage.values()];
+  }
 
   function leaders(pool) {
     if (pool.length < 2 || pool.some(p => !p.balls)) return null;
@@ -43,7 +66,7 @@ const IPLBowling = (() => {
     });
   }
 
-  return {eligible, leaders, sensitivity};
+  return {eligible, leaders, sensitivity, usageAt};
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = IPLBowling;

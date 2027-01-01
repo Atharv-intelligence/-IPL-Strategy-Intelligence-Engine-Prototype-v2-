@@ -48,6 +48,7 @@ class TestReplayHistory(TestCase):
         for record in self.records:
             with self.subTest(match=record["match_id"]):
                 runs = wickets = balls = 0
+                opening = []
                 expected = []
                 for over, deliveries in groupby(self.raw[record["match_id"]], key=lambda ball: ball.over):
                     bowlers = []
@@ -58,9 +59,43 @@ class TestReplayHistory(TestCase):
                         balls += legal
                         if ball.bowler not in bowlers:
                             bowlers.append(ball.bowler)
-                    if over >= 15:
+                    if over < 15:
+                        opening.append(bowlers)
+                    else:
                         expected.append(dict(runs=runs, wickets=wickets, balls=balls, bowlers=bowlers))
+                self.assertEqual(len(opening), 14)
+                self.assertEqual(record["openingBowlers"], opening)
                 self.assertEqual(record["overs"], expected)
+
+    def test_bowler_quotas_through_every_active_checkpoint(self):
+        snapshots = {}
+        for record in self.records:
+            match = record["match_id"]
+            used = Counter(name for names in record["openingBowlers"] for name in names)
+            for over, point in enumerate(record["overs"][:-1], start=15):
+                used.update(point["bowlers"])
+                # Each distinct (over, bowler) counts once, including a
+                # replacement's partial over and any wides or no-balls.
+                spells = {(ball.over, ball.bowler) for ball in self.raw[match] if ball.over <= over}
+                with self.subTest(match=match, over=over):
+                    self.assertEqual(used, Counter(name for _, name in spells))
+                    actual_next = record["overs"][over + 1 - 15]["bowlers"]
+                    for name in actual_next:
+                        self.assertNotIn(name, point["bowlers"])
+                        self.assertLess(used[name], 4)
+                snapshots[match, over] = used.copy()
+        self.assertEqual(len(snapshots), 223)
+        self.assertEqual(snapshots[1473479, 18]["B Kumar"], 4)
+        self.assertEqual(snapshots[1473479, 18]["JR Hazlewood"], 3)
+        self.assertEqual(snapshots[1473479, 19]["JR Hazlewood"], 4)
+        self.assertEqual(snapshots[1473511, 15]["KH Pandya"], 4)
+        self.assertEqual(snapshots[1473511, 15]["R Shepherd"], 3)
+
+    def test_missing_opening_over_is_rejected(self):
+        rows = self.rows.copy()
+        rows.loc[rows.match_id.eq(1473479) & rows.inning.eq(2) & rows.over.eq(6), "over"] = 5
+        with self.assertRaisesRegex(ValueError, "Incomplete opening overs in match 1473479"):
+            replay_records(rows, self.days, self.observed, self.results)
 
     def test_only_earlier_standard_chases_contribute_to_each_history(self):
         for record in self.records:

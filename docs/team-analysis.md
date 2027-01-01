@@ -86,7 +86,7 @@ In full-match mode, the simulator first generates Bengaluru's innings and sets t
 
 ## The last five overs of the 2025 final
 
-[Resume the final at 119/4](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191&runs=119&wickets=4&balls=90#simulator). Bengaluru made 190/9 in match 1473511. After 15 overs Punjab needed 72 runs from 30 balls, or 14.40 per over. Bengaluru conceded 11.28 per over when defending in overs 16–20 across all opponents that season. Check which bowlers contributed to that figure using **Review RCB bowlers for over 16**.
+[Resume the final at 119/4](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473511&after=15#simulator). Bengaluru made 190/9 in match 1473511. After 15 overs Punjab needed 72 runs from 30 balls, or 14.40 per over. Bengaluru conceded 11.28 per over when defending in overs 16–20 across all opponents that season. Check which bowlers contributed to that figure using **Review RCB bowlers for over 16**.
 
 The real chase added 65 runs for three wickets and ended at **184/7**, six runs behind Bengaluru. The [build](../analytics/build_demo.py) calculates each over-end score from the deliveries. The [raw-data test](../tests/test_final_checkpoint.py) independently checks all six points on the chart. The actual line appears only for this match setup, target and starting score.
 
@@ -99,6 +99,24 @@ The real chase added 65 runs for three wickets and ended at **184/7**, six runs 
 The three targets use the same draws with seed 2025. Each trial starts at the supplied score. The overs already played are fixed. The first trial for 191 ends at 180/8. The simulation samples the full season, including the final, so **7.1% describes simulated finishes only**. The tests below use only records available before each match date.
 
 For a different situation, select **Chase a target** and enter the winning score, current runs, wickets lost and overs played. In cricket notation 15.2 means 92 legal balls, leaving 28. Shared links store the legal ball count. **Start at 0/0** clears the starting score, wickets and overs while keeping the target. A tenth wicket, the 120th legal ball or reaching the target ends play. Fewer wickets in hand can shorten a trial, but wickets in hand do not alter the delivery distribution. Choosing a bowler changes the bowling record for one over only.
+
+## Who can bowl the 19th?
+
+[Take over Bengaluru’s defence on 24 April 2025](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473479&after=18&bowler=JR+Hazlewood#simulator). Rajasthan are 188/5 chasing 206 in match 1473479. B Kumar finished his fourth over moments ago. Two bowlers who have already bowled in this chase meet the death-over sample requirement and can return. Change the selection to see how often Bengaluru defend 18 off 12.
+
+| Over 19 | Overs used | Bengaluru wins in 5,000 | Win share | Change vs team mix | Simulation error¹ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Team mix | — | 1,241 | 24.82% | — | — |
+| JR Hazlewood | 3 | 1,219 | 24.38% | −0.44 points | 0.61 points |
+| Yash Dayal | 2 | 1,207 | 24.14% | −0.68 points | 0.59 points |
+
+¹ Standard error of each change relative to the team mix, with seed 2025. Both changes fall within two standard errors. These trials give little reason to prefer one bowler. Only over 19 changes. Over 20 uses the team mix, so the model gives no credit for saving a particular player for the last over.
+
+**How the shortlist works.** The [2025 IPL playing conditions](https://documents.iplt20.com/bcci/documents/1744793798426_1742708035368_Match_Playing_Conditions.pdf#page=28) set a four-over limit for a full innings and count a split over against each participant (13.9). [Clause 17.6](https://documents.iplt20.com/bcci/documents/1744793798426_1742708035368_Match_Playing_Conditions.pdf#page=34) rules out anyone who bowled any part of the previous over. The [picker](bowling.js) counts recorded overs through the selected score. It never checks who actually came on next to build the list. It uses full-season data for the sample threshold and the simulation, including the match being explored.
+
+**What the data can establish.** Across 223 decisions there are 603 player options meeting the sample minimum. The over limits rule out 212. Another 73 involve someone who has yet to bowl in the chase. We set those aside because the season records alone cannot confirm the lineup. This conservative filter leaves 318 choices across 194 scores. At the other 29 the simulator shows the team mix. A late first spell remains possible, and fitness or substitutions may rule out a listed bowler.
+
+**Try another chase.** Open a [replay](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck), choose an over and press **Try this score with full-season data**. **Copy scenario link** keeps the match, over and choice. **Remove match limits** keeps the score and lets you try a hypothetical bowling plan. Changing the teams or score also switches to a custom chase. The [raw checks](../tests/test_replay_history.py) reconstruct the spells, and the [browser engine tests](../tests/bowling.cjs) check split overs, exclusions and every active score.
 
 ## Which over changed the chase?
 
@@ -176,7 +194,7 @@ python -m analytics.simulator_backtest
 - [Team profiles](../analytics/team_profiles.py) group regulation deliveries by season, batting or bowling side, innings and phase. A delivery records team runs (including extras), whether the ball is legal, and whether a team wicket fell. These outcomes stay together. Run-outs and retired out count. Retired hurt does not. A dot is a legal delivery with zero team runs.
 - [The simulator](simulator.js) draws each delivery independently. Let `L(e)` be the share of league deliveries with outcome `e` in this season, innings and phase. For each side use `(count(e) + 120 × L(e)) / (deliveries + 120)`, then average the two sides with equal weights. This adds the equivalent of 120 **recorded events**, including illegal balls, to each sample. A missing team phase uses the league distribution. The smoothing weight is a heuristic.
 - Overs advance on legal balls. Wides and no-balls still add runs. An innings ends at 10 wickets, 120 legal balls or a winning score. Ties stand. The chart records cumulative runs after each over and at a partial finish.
-- Shortened games contribute recorded balls to their usual phases. The simulation always allows 20 overs per side. It has no lineup or bowler-quota checks, venue effects, free-hit state, rain adjustments or response to the required rate. The season includes the final. These frequencies have **no demonstrated predictive calibration**. They are separate from the held-out [model experiments](evaluation.md).
+- Shortened games contribute recorded balls to their usual phases. The simulation always allows 20 overs per side. Only the next-over picker for a replay checks recorded bowling limits. The simulator omits lineups, venue effects, free-hit state, rain adjustments and responses to the required rate. The season includes the final. These frequencies have **no demonstrated predictive calibration**. They are separate from the held-out [model experiments](evaluation.md).
 
 ## Reproduce the numbers
 

@@ -78,6 +78,9 @@ def replay_records(rows, days, observed, results):
         raise ValueError("Stale chase-replay.csv. Run python -m analytics.chase_backtest --export.")
     chases = rows.loc[rows.inning.eq(2) & rows.match_id.isin(observed.index)]
     checkpoints = chase_checkpoints(chases)
+    # Keep both names when a replacement bowler finishes an over. Over 15
+    # already lives in the first checkpoint, so avoid counting it twice.
+    opening = chases.loc[chases.over.lt(15)].groupby(["match_id", "over"]).bowler.unique()
     # At 90 legal balls only death-over events can be drawn. Preserve their
     # original order so seed 2025 reproduces the same trials in the browser.
     history = {}
@@ -92,6 +95,10 @@ def replay_records(rows, days, observed, results):
     records = results.reset_index().to_dict("records")
     for record in records:
         match_id = record["match_id"]
+        spells = opening.loc[match_id]
+        if spells.index.tolist() != list(range(1, 15)):
+            raise ValueError(f"Incomplete opening overs in match {match_id}.")
+        record["openingBowlers"] = spells.map(list).tolist()
         record["overs"] = checkpoints[match_id]
         record["history"] = history[match_id]
     return records

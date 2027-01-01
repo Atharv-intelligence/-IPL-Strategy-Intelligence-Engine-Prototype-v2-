@@ -20,6 +20,7 @@
   const code = name => name === "Punjab Kings" ? "PBKS" : name === "Kings XI Punjab" ? "KXIP"
     : name.split(" ").map(word => word[0]).join("");
   let inning = 0, fixed = false, seed = 2025;
+  let loadedChase = null;
 
   function choose(select, names, value) {
     select.replaceChildren(...names.map(name => new Option(name, name)));
@@ -354,8 +355,42 @@
         `<tr>${cards.map(s => cells(s.overs[i])).join("")}</tr>`).join("") + "</tbody>";
   }
 
+  // Only the recorded part of this chase determines workloads. The phase
+  // sample filter and simulation still use the full season.
+  function matchOptions(players, completed) {
+    const usage = IPLBowling.usageAt(loadedChase, completed);
+    const date = shortDate.format(new Date(loadedChase.date));
+    el("limitsTitle").textContent = `${date} 2025 · Overs used`;
+    const list = el("limitsList");
+    list.replaceChildren();
+    return players.filter(player => {
+      const spell = usage.find(p => p.name === player.name);
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = player.name;
+      const quota = document.createElement("span");
+      quota.className = "quota";
+      const used = spell?.overs ?? 0;
+      quota.textContent = `${used}/4 `;
+      for (let i = 0; i < 4; i++) {
+        const mark = document.createElement("i");
+        if (i < used) mark.className = "used";
+        quota.append(mark);
+      }
+      const reason = document.createElement("span");
+      reason.textContent = !spell ? "Yet to bowl" : spell.canBowl ? `${4 - used} left` :
+        [spell.previous && "Last over", used >= 4 && "At limit"].filter(Boolean).join(" · ");
+      if (spell?.canBowl) item.className = "can-bowl";
+      item.append(name, quota, reason);
+      list.append(item);
+      return spell?.canBowl;
+    });
+  }
+
   function chooseBowler(start, requested) {
     el("overChoice").hidden = !fixed;
+    el("overLimits").hidden = !loadedChase;
+    el("overTable").replaceChildren();
     if (!fixed) {
       picker.replaceChildren();
       return null;
@@ -363,8 +398,9 @@
     const balls = start?.balls ?? 0;
     const over = IPLSimulator.nextOver(season(), first.value, balls);
     const side = code(first.value);
-    const players = over ? over.records.filter(p => eligible(p) &&
+    const pool = over ? over.records.filter(p => eligible(p) &&
       !(inning === 1 && phase.value === phases[over.phase] && omitted.has(p.name))) : [];
+    const players = loadedChase ? matchOptions(pool, balls / 6) : pool;
     const key = [year.value, first.value, over?.number].join("/");
     const selected = requested ?? (picker.dataset.key === key ? picker.value : "");
     picker.dataset.key = key;
@@ -376,10 +412,13 @@
     const hint = el("overHint");
     if (!over) {
       hint.textContent = "No full over remains. The current over continues with the team mix.";
+    } else if (loadedChase) {
+      hint.textContent = (players.length ? "" : "No one qualifies. Using the team mix. ") +
+        "Pick a bowler already used in this chase who sat out the last over and has overs left. Full-season minimum of 24 legal balls across 3 matches in this phase.";
     } else {
       const prefix = balls % 6 ? `The team mix finishes over ${over.number - 1}. ` : "";
       hint.textContent = prefix + (players.length
-        ? "Choose a bowler available to bowl next. Minimum of 24 legal balls across 3 matches in this phase."
+        ? "Custom chase · Check the previous bowler and overs left. Minimum of 24 legal balls across 3 matches in this phase."
         : `No available bowler meets the 24-ball and 3-match minimum. Using the team mix.`);
     }
     return {over, players, player};
@@ -455,7 +494,7 @@
     el("defenceRecord").textContent = `${defending} defending · Overs ${windows[index]} · ${history}` +
       (small(record) ? " · Small sample" : "");
     const review = el("reviewDefence");
-    review.textContent = `Review ${defending} bowlers for over ${over?.number ?? 20} ↓`;
+    review.textContent = `Review ${defending} bowlers for over ${over?.number ?? 20}${loadedChase ? " · Full season" : ""} ↓`;
     review.onclick = () => {
       if (phase.value !== phases[index]) { spellCheck.open = false; omitted.clear(); }
       phase.value = phases[index];
@@ -509,10 +548,7 @@
         copyPublicLink(link.href, share, status, "Replay link copied.", "Select and copy this replay link.");
       };
       el("tryReplay").onclick = () => {
-        restore(new URLSearchParams({
-          season: "2025", first: row.first, second: row.second, target: row.target,
-          runs: point.runs, wickets: point.wickets, balls: point.balls,
-        }));
+        restore(new URLSearchParams({fixture: row.match_id, after: over}));
         const simulator = el("simulator");
         simulator.tabIndex = -1;
         simulator.focus({preventScroll: true});
@@ -687,12 +723,17 @@
     if (spellCheck.open && !spellCheck.hidden) url.searchParams.set("omitMatch", fixture.value);
     if (bowling) url.hash = "bowling";
     const {start, error} = readChase();
-    if (fixed && !error) url.searchParams.set("target", target.valueAsNumber);
+    if (loadedChase) {
+      url.searchParams.set("fixture", loadedChase.match_id);
+      url.searchParams.set("after", start.balls / 6);
+      for (const key of ["season", "first", "second"]) url.searchParams.delete(key);
+      if (!bowling) url.hash = "simulator";
+    } else if (fixed && !error) url.searchParams.set("target", target.valueAsNumber);
     if (fixed && !error && picker.value) {
       url.searchParams.set("bowler", picker.value);
       if (!bowling) url.hash = "simulator";
     }
-    if (start) {
+    if (start && !loadedChase) {
       for (const [key, value] of Object.entries(start)) url.searchParams.set(key, value);
       if (!bowling) url.hash = "simulator";
     }
@@ -719,7 +760,22 @@
     if (el("scenarioUrl").value || el("bowlingUrl").value) clearShare();
   };
 
+  // A fixture link has a single source for the score and bowling history.
+  // Never apply one match's limits to a different score or a finished chase.
+  function loadCheckpoint(params) {
+    const row = teamSeasons["2025"].chaseReplay?.find(r => String(r.match_id) === params.get("fixture"));
+    const after = params.get("after");
+    if (!row?.openingBowlers || !/^1[5-9]$/.test(after) || Number(after) - 15 >= row.overs.length - 1) return null;
+    const {runs, wickets, balls} = row.overs[Number(after) - 15];
+    const score = {season: 2025, first: row.first, second: row.second, target: row.target, runs, wickets, balls};
+    if (Object.keys(score).some(key => params.has(key))) return null;
+    for (const [key, value] of Object.entries(score)) params.set(key, value);
+    return row;
+  }
+
   function restore(params = new URLSearchParams()) {
+    const linked = params.has("fixture") || params.has("after");
+    loadedChase = linked ? loadCheckpoint(params) : null;
     const selected = params.get("season") ?? "2025";
     const a = params.get("first"), b = params.get("second");
     const teams = seasons.includes(selected) && teamSeasons[selected].teams;
@@ -732,8 +788,8 @@
     const stateKeys = ["runs", "wickets", "balls"];
     const resumed = stateKeys.some(key => params.has(key));
     const bowler = params.get("bowler");
-    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", "omitMatch", "bowler", ...stateKeys];
-    if (!teams || keys.some(key => params.getAll(key).length > 1)
+    const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", "omitMatch", "bowler", "fixture", "after", ...stateKeys];
+    if (!teams || (linked && !loadedChase) || keys.some(key => params.getAll(key).length > 1)
         || (resumed && (goal === null || !stateKeys.every(key => /^\d{1,3}$/.test(params.get(key)))))
         || !phases.includes(windowName)
         || ((a !== null || b !== null) && (a === b || !Object.hasOwn(teams, a) || !Object.hasOwn(teams, b)))
@@ -768,8 +824,11 @@
     }
   }
 
-  for (const field of [year, first, second]) field.onchange = () => populate(first.value, second.value);
-  el("swapTeams").onclick = () => populate(second.value, first.value);
+  for (const field of [year, first, second]) field.onchange = () => {
+    loadedChase = null;
+    populate(first.value, second.value);
+  };
+  el("swapTeams").onclick = () => { loadedChase = null; populate(second.value, first.value); };
   el("resetTeams").onclick = () => restore();
   el("phaseMetric").onchange = renderPhases;
   phase.onchange = () => { spellCheck.open = false; omitted.clear(); renderPhases(); if (fixed) run(); };
@@ -782,18 +841,24 @@
   for (const [i, id] of ["inningsOne", "inningsTwo"].entries()) {
     el(id).onclick = el(i ? "bowlSecond" : "bowlFirst").onclick = () => showInning(i);
   }
-  el("fullMatch").onclick = () => { mode(false); run(); };
+  el("fullMatch").onclick = () => { loadedChase = null; mode(false); run(); };
   el("targetChase").onclick = () => { mode(true); showInning(1); };
   picker.onchange = () => run();
-  for (const field of [target, current, lost, played]) field.oninput = () => run();
-  el("freshChase").onclick = () => { setStart(); run(""); };
+  function customChase() {
+    loadedChase = null;
+    run();
+  }
+  for (const field of [target, current, lost, played]) field.oninput = customChase;
+  el("customChase").onclick = () => { customChase(); picker.focus(); };
+  el("freshChase").onclick = () => { loadedChase = null; setStart(); run(""); };
   el("tryCaptain").onclick = () => restore(new URLSearchParams({
     season: "2025", first: final.first, second: final.second, target: 191,
     runs: 178, wickets: 5, balls: 114, bowler: "B Kumar",
   }));
-  el("replayFinal").onclick = () => restore(new URLSearchParams({
-    season: "2025", first: final.first, second: final.second, target: final.target, ...final.overs[0],
+  el("tryDefence").onclick = () => restore(new URLSearchParams({
+    fixture: 1473479, after: 18, bowler: "JR Hazlewood",
   }));
+  el("replayFinal").onclick = () => restore(new URLSearchParams({fixture: final.matchId, after: 15}));
   el("rerun").onclick = () => { seed = (seed + 1) >>> 0; run(); };
 
   // Streamlit includes the dashboard by itself. The public and offline pages

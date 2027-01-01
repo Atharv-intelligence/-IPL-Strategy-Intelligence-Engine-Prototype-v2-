@@ -18,6 +18,8 @@ The browser demo needs no login. For offline use, unzip the download and open `i
 
 With seed 2025, Bengaluru won **57.36%** using the team mix and **53.32%** with Kumar. Dayal’s **57.96%** is close enough to the team mix that the difference could be simulation noise. Check that the bowler is available and has overs left. [See the model, samples and independent probability check](docs/team-analysis.md#who-bowls-the-next-over).
 
+**Try a real decision.** [Defend 18 off 12 against Rajasthan](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473479&after=18&bowler=JR+Hazlewood#simulator). B Kumar has just finished his fourth over. Choose **JR Hazlewood** or **Yash Dayal** for the 19th and compare Bengaluru’s simulated win shares. The gap is only 0.24 percentage points. [Check the bowling limits and uncertainty](docs/team-analysis.md#who-can-bowl-the-19th).
+
 ## Which over changed the chase?
 
 [Replay Rajasthan’s chase against Bengaluru](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck). Select overs **18** and **19**. Rajasthan went from needing 18 off 12 to needing 17 off six. Its share of successful team simulations fell from **69.44% to 12.86%** after a one-run, two-wicket over. That was the largest change between consecutive over-end estimates in the 55 chases tested.
@@ -30,7 +32,7 @@ Choose any of the 55 matches, select a bar pair and copy the replay link. Each m
 
 With the default seed, [Punjab reached 191](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191#teams) in **2,441 of 5,000** simulations. [Raise the target to 201](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=201#teams) and the same draws yield **1,578** successful chases. Switch to **Full match** to simulate both innings, swap the batting order or open the over-by-over scorecard. Each season from 2008 to 2025 has its own team list.
 
-[Resume the 2025 final after 15 overs](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?season=2025&target=191&runs=119&wickets=4&balls=90#simulator). At **119/4**, Punjab needed **72 from 30 balls**. Compare the actual 184/7 with one simulated finish, then change the score or wickets lost. **Review RCB bowlers for over 16** opens the defending side’s records for that phase. [See the assumptions and counts](docs/team-analysis.md#the-last-five-overs-of-the-2025-final).
+[Resume the 2025 final after 15 overs](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473511&after=15#simulator). At **119/4**, Punjab needed **72 from 30 balls**. Compare the actual 184/7 with one simulated finish, then change the score or wickets lost. **Review RCB bowlers for over 16** opens the defending side’s records for that phase. [See the assumptions and counts](docs/team-analysis.md#the-last-five-overs-of-the-2025-final).
 
 Choose **Copy scenario link** to reopen the same teams, batting order, season, target, starting score, wickets, overs, random seed, phase chart, shortlist and next bowler. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
 

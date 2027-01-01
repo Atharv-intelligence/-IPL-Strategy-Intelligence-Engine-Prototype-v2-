@@ -418,6 +418,7 @@ async function check(browser, width, demo) {
   await contains("outcome", "2,441");
   await contains("teamContext", "Second innings");
   await page.click("#replayFinal");
+  await contains("limitsTitle", "3 Jun 2025");
   await contains("requiredRate", "PBKS need 72 from 30 balls", "14.40 per over");
   await contains("simCaption", "119/4 after 15.0 overs");
   await contains("outcome", "4,573 wins", "73 ties", "354 wins");
@@ -464,6 +465,7 @@ async function check(browser, width, demo) {
     await contains("outcome", "354 wins");
   }
   await overs.fill("15.2");
+  assert.ok(await page.locator("#overLimits").isHidden());
   await contains("requiredRate", "72 from 28 balls", "15.43");
   assert.ok(await page.locator("#finalContext").isHidden());
   assert.equal(await page.locator("#scorePlot polyline").count(), 1);
@@ -732,7 +734,56 @@ async function check(browser, width, demo) {
   await page.click("#tryReplay");
   await contains("simCaption", "RR chasing 206", "189/7 after 19.0");
   await contains("reviewDefence", "RCB", "over 20");
+  const choices = () => picker.locator("option").allTextContents();
+  assert.deepEqual(await choices(), ["Team mix", "Yash Dayal"]);
+  await contains("limitsList", "JR Hazlewood", "Last over · At limit", "Yash Dayal", "2 left");
+  await page.click("#tryDefence");
+  await contains("requiredRate", "RR need 18 from 12");
+  await contains("limitsTitle", "24 Apr 2025");
+  await contains("limitsList", "B Kumar", "4/4", "Last over · At limit", "3/4", "2/4");
+  assert.deepEqual(await choices(), ["Team mix", "JR Hazlewood", "Yash Dayal"]);
+  await contains("overDelta", "24.82%", "24.38%", "-0.44 percentage points");
+  await page.click("#overCompare summary");
+  await page.locator("#overTable tbody").waitFor();
+  assert.doesNotMatch(await text("overTable"), /B Kumar/);
+  await select("overBowler", "Yash Dayal");
+  await contains("overEstimate", "24.14%");
+  await noOverflow();
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+  await page.click("#copyScenario");
+  const linked = new URL(await fallback.inputValue());
+  assert.equal(linked.searchParams.get("fixture"), "1473479");
+  assert.equal(linked.searchParams.get("after"), "18");
+  assert.equal(linked.hash, "#simulator");
+  await page.goto(demo + linked.search + linked.hash);
+  await contains("overEstimate", "24.14%");
+  await page.click("#rerun");
+  assert.deepEqual(await choices(), ["Team mix", "JR Hazlewood", "Yash Dayal"]);
+  await page.getByRole("checkbox", {name: "Yash Dayal"}).uncheck();
+  assert.deepEqual(await choices(), ["Team mix", "JR Hazlewood"]);
+  assert.equal(await picker.inputValue(), "");
+  await page.click("#customChase");
+  assert.deepEqual(await choices(), ["Team mix", "B Kumar", "JR Hazlewood"]);
+  assert.ok(await page.locator("#overLimits").isHidden());
   if (width === 390) {
+    await page.goto(demo + "?fixture=1473479&after=17#simulator");
+    assert.deepEqual(await choices(), ["Team mix", "B Kumar", "Yash Dayal"]);
+    await page.click("#swapTeams");
+    assert.ok(await page.locator("#overLimits").isHidden());
+    await page.goto(demo + "?fixture=1473457&after=15#simulator");
+    await contains("limitsList", "Yet to bowl");
+    await contains("overHint", "No one qualifies");
+    assert.ok(await picker.isDisabled());
+    assert.ok(await page.locator("#overCompare").isHidden());
+    await page.click("#freshChase");
+    assert.ok(await page.locator("#overLimits").isHidden());
+    for (const invalid of ["fixture=1473479&after=18&bowler=B+Kumar", "fixture=1473479&after=18&runs=165",
+                           "fixture=1473479&after=17&after=18", "fixture=1473479&fixture=1473511&after=18",
+                           "fixture=1473468&after=16", "fixture=1473479", "after=16", "fixture=0&after=15"]) {
+      await page.goto(demo + "?" + invalid + "#simulator");
+      assert.ok(await page.locator("#scenarioWarning").isVisible());
+      assert.ok(await page.locator("#overLimits").isHidden());
+    }
     for (const invalid of ["replay=0", "replay=1473468&over=16", "replay=1473479&over=NaN",
                            "replay=1473479&replay=1473511", "over=18", "replay=1473479&over=18&over=19"]) {
       await page.goto(demo + "?" + invalid + "#chaseCheck");

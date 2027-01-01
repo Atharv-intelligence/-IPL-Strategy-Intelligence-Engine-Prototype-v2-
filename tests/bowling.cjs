@@ -2,12 +2,76 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {resolve} = require("node:path");
-const {eligible, leaders, sensitivity} = require("../docs/bowling.js");
+const {eligible, leaders, sensitivity, usageAt} = require("../docs/bowling.js");
+
+const script = readFileSync(resolve(__dirname, "../docs/team-data.js"), "utf8");
+const seasons = JSON.parse(script.slice(script.indexOf("{"), script.lastIndexOf("}") + 1));
 
 function bowler(name, games) {
   const sum = i => games.reduce((total, game) => total + game[i], 0);
   return {name, games, matches: games.length, balls: sum(1), runs: sum(2), wickets: sum(3)};
 }
+
+test("usage counts split overs for both bowlers and never reads the next over", () => {
+  const openingBowlers = Array.from("ABCDEABCDEABCD", name => [name]);
+  const row = {openingBowlers, overs: [{bowlers: ["E", "A"]}, {bowlers: ["B"]}]};
+  const before = structuredClone(row);
+  const expected = [
+    {name: "A", overs: 4, previous: true, canBowl: false},
+    {name: "B", overs: 3, previous: false, canBowl: true},
+    {name: "C", overs: 3, previous: false, canBowl: true},
+    {name: "D", overs: 3, previous: false, canBowl: true},
+    {name: "E", overs: 3, previous: true, canBowl: false},
+  ];
+  assert.deepEqual(usageAt(row, 15), expected);
+  assert.deepEqual(row, before);
+  Object.defineProperty(row.overs, 1, {get() { assert.fail("read a later over"); }});
+  assert.deepEqual(usageAt(row, 15), expected);
+});
+
+test("usage rejects a finished chase, invalid checkpoint or incomplete history", () => {
+  const row = {openingBowlers: Array.from("ABCDEABCDEABCD", name => [name]),
+    overs: [{bowlers: ["E"]}, {bowlers: ["A"]}]};
+  for (const over of [14, 15.2, "15", 16, 20]) assert.throws(() => usageAt(row, over), RangeError);
+  assert.throws(() => usageAt(null, 15), RangeError);
+  assert.throws(() => usageAt({...row, openingBowlers: []}, 15), RangeError);
+  for (const bowlers of [null, [], ["A", "A"], [" "]]) {
+    assert.throws(() => usageAt({...row, overs: [{bowlers}, {}]}, 15), RangeError);
+  }
+});
+
+test("reconcile all replay choices and check actual next bowlers against the over limits", () => {
+  const rows = seasons[2025].chaseReplay;
+  const counts = {checkpoints: 0, qualifying: 0, unseen: 0, blocked: 0, available: 0};
+  for (const row of rows) {
+    const pool = seasons[2025].teams[row.first].bowlers[1][2].filter(eligible);
+    for (let i = 0; i < row.overs.length - 1; i++) {
+      const usage = usageAt(row, 15 + i);
+      counts.checkpoints++;
+      counts.qualifying += pool.length;
+      for (const player of pool) {
+        const seen = usage.find(p => p.name === player.name);
+        if (!seen) counts.unseen++;
+        else if (!seen.canBowl) counts.blocked++;
+        else counts.available++;
+      }
+      for (const name of row.overs[i + 1].bowlers) {
+        const seen = usage.find(p => p.name === name);
+        if (seen) assert.ok(seen.canBowl, `${row.match_id} over ${16 + i} by ${name}`);
+      }
+    }
+  }
+  assert.deepEqual(counts, {checkpoints: 223, qualifying: 603, unseen: 73, blocked: 212, available: 318});
+  const row = rows.find(r => r.match_id === 1473479);
+  assert.deepEqual(usageAt(row, 18), [
+    {name: "B Kumar", overs: 4, previous: true, canBowl: false},
+    {name: "Yash Dayal", overs: 2, previous: false, canBowl: true},
+    {name: "JR Hazlewood", overs: 3, previous: false, canBowl: true},
+    {name: "R Shepherd", overs: 1, previous: false, canBowl: true},
+    {name: "Suyash Sharma", overs: 4, previous: false, canBowl: false},
+    {name: "KH Pandya", overs: 4, previous: false, canBowl: false},
+  ]);
+});
 
 test("both sample cutoffs are inclusive and rates are compared before rounding", () => {
   assert.ok(eligible({balls: 24, matches: 3}));
@@ -60,8 +124,6 @@ test("no comparison is possible when only illegal balls remain for one bowler", 
 });
 
 test("recount every remaining spell in the published shortlist checks", () => {
-  const script = readFileSync(resolve(__dirname, "../docs/team-data.js"), "utf8");
-  const seasons = JSON.parse(script.slice(script.indexOf("{"), script.lastIndexOf("}") + 1));
   let total = 0;
   for (const season of Object.values(seasons)) {
     for (const [side, team] of Object.entries(season.teams)) {
