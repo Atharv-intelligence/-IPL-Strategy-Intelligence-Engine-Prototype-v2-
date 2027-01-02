@@ -1,6 +1,6 @@
 """Reconcile replay scorecards and earlier-date event counts to raw deliveries."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from itertools import groupby
 from unittest import TestCase
 
@@ -108,6 +108,30 @@ class TestReplayHistory(TestCase):
                     "bowl": histogram(b for b in death if b.bowling_team == record["first"]),
                     "league": histogram(death),
                 })
+
+    def test_prior_bowlers_use_only_earlier_standard_defences(self):
+        credited = {"bowled", "caught", "caught and bowled", "lbw", "stumped", "hit wicket"}
+        for record in self.records:
+            with self.subTest(match=record["match_id"]):
+                by_bowler = defaultdict(list)
+                for match, chase in self.raw.items():
+                    if self.dates[match] >= record["date"]:
+                        continue
+                    for ball in chase:
+                        if ball.bowling_team == record["first"] and ball.over >= 16:
+                            by_bowler[ball.bowler].append(ball)
+                expected = []
+                for name, deliveries in by_bowler.items():
+                    expected.append(dict(
+                        name=name, matches=len({b.match_id for b in deliveries}),
+                        balls=sum(event(b)[1] for b in deliveries),
+                        runs=sum(b.batsman_runs + b.wide_runs + b.noball_runs for b in deliveries),
+                        wickets=sum(b.dismissal_kind in credited and b.player_dismissed == b.batsman
+                                    for b in deliveries),
+                        events=histogram(deliveries),
+                    ))
+                expected.sort(key=lambda p: (-p["balls"], p["name"]))
+                self.assertEqual(record["priorBowlers"], expected)
 
     def test_stale_results_cannot_be_combined_with_new_deliveries(self):
         for column in self.observed.columns:

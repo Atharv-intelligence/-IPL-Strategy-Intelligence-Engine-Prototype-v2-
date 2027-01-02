@@ -18,13 +18,13 @@ The browser demo needs no login. For offline use, unzip the download and open `i
 
 With seed 2025, Bengaluru won **57.36%** using the team mix and **53.32%** with Kumar. Dayal’s **57.96%** is close enough to the team mix that the difference could be simulation noise. Check that the bowler is available and has overs left. [See the model, samples and independent probability check](docs/team-analysis.md#who-bowls-the-next-over).
 
-**Who bowls the 19th?** [Compare JR Hazlewood and Yash Dayal with Rajasthan needing 18 off 12](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473479&after=18&bowler=JR+Hazlewood&compareBowler=Yash+Dayal#simulator). Bengaluru won 12 more times with Hazlewood in 5,000 paired simulations. The gap of **0.24 percentage points** is smaller than the simulation’s standard error of **0.65 points**. That’s too close to recommend either bowler. Try **Swap**, or choose **Team mix** under **Compare with**. [Check the calculation](docs/team-analysis.md#comparing-two-bowlers-directly).
+**Does the date cutoff change the bowling choice?** [Take the 16th over of the 2025 final](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473511&after=15&history=earlier&bowler=JR+Hazlewood&compareBowler=Yash+Dayal#simulator). With Punjab needing 72 off 30, Bengaluru won **93.74%** of simulations with JR Hazlewood and **92.60%** with Yash Dayal using only earlier dates. Switch to **Full season** and the order reverses. Each bowler had only four qualifying matches before the final. [Check the samples and uncertainty](docs/team-analysis.md#what-could-the-captain-know-on-match-day).
 
 ## Which over changed the chase?
 
 [Replay Rajasthan’s chase against Bengaluru](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck). Select overs **18** and **19**. Rajasthan went from needing 18 off 12 to needing 17 off six. Its share of successful team simulations fell from **69.44% to 12.86%** after a one-run, two-wicket over. That was the largest change between consecutive over-end estimates in the 55 chases tested.
 
-Choose any of the 55 matches, select a bar pair and copy the replay link. Each model starts at the actual score and samples only earlier match dates. **Try this score with full-season data** loads the same situation into the editable simulator, which also uses later records when available. [Check the scores, trial counts and assumptions](docs/team-analysis.md#which-over-changed-the-chase).
+Choose any of the 55 matches and select a bar pair. **Simulate with earlier dates** keeps the replay’s team and league records and lets you try a bowler with enough prior history. **Full season** includes the match itself and later games. [Check the scores, trial counts and assumptions](docs/team-analysis.md#which-over-changed-the-chase).
 
 ## What could ten more runs change?
 
@@ -34,7 +34,7 @@ With the default seed, [Punjab reached 191](https://atharv-intelligence.github.i
 
 [Resume the 2025 final after 15 overs](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473511&after=15#simulator). At **119/4**, Punjab needed **72 from 30 balls**. Compare the actual 184/7 with one simulated finish, then change the score or wickets lost. **Review RCB bowlers for over 16** opens the defending side’s records for that phase. [See the assumptions and counts](docs/team-analysis.md#the-last-five-overs-of-the-2025-final).
 
-Choose **Copy scenario link** to reopen the same teams, batting order, season, target, starting score, wickets, overs, random seed, phase chart, shortlist and next bowler. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
+Choose **Copy scenario link** to reopen the same teams, batting order, season, target, starting score, wickets, overs, random seed, phase chart, shortlist, history setting and bowler choices. The link opens the public browser version even when copied from Streamlit or the offline download. If clipboard access is unavailable, select the link shown below the button.
 
 The simulator samples historical deliveries and holds the scoring process fixed as the target changes. In a [replay of 61 matches using only earlier dates](docs/team-analysis.md#how-well-did-the-score-ranges-hold-up), the simple historical median estimated first-innings scores slightly better. The simulation helps compare scenarios. Its win shares have no demonstrated predictive calibration.
 

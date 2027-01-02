@@ -69,10 +69,18 @@ def export_profiles(deliveries, matches):
         fixtures = result[str(game.season)]["fixtures"]
         fixtures[str(game.match_id)] = [game.date, game.team1, game.team2]
 
+    for (season, team, inning, phase), record in bowler_records(data, include_spells=True):
+        grid = result[str(season)]["teams"][team]["bowlers"]
+        grid[inning - 1][PHASES.index(phase)].append(record)
+    return result
+
+
+def bowler_records(data, *, include_spells=False):
+    """Build the same bowling figures and draw counts for any history window."""
     # A bye costs the team a run but the bowler none. It still breaks a dot.
     if data["bowler"].isna().any():
         raise ValueError("Missing bowler on a regulation delivery.")
-    data["dot"] = data["legal"] & data["total_runs"].eq(0)
+    data = data.assign(dot=data["legal"] & data["total_runs"].eq(0))
     keys = ["season", "bowling_team", "inning", "phase", "bowler"]
     spells = data.groupby(keys + ["match_id"], as_index=False, sort=True).agg(
         balls=("legal", "sum"), runs=("charged_runs", "sum"),
@@ -90,15 +98,15 @@ def export_profiles(deliveries, matches):
     # and run-outs. Keep charged runs and credited wickets for the comparison.
     defending = dict(_histograms(data.loc[data.inning.eq(2)], keys))
     for row in records.itertuples(index=False):
-        grid = result[str(row.season)]["teams"][row.bowling_team]["bowlers"]
         record = {
             "name": row.bowler, "matches": row.matches, "balls": row.balls,
-            "runs": row.runs, "wickets": row.wickets, "dots": row.dots, "games": row.games,
+            "runs": row.runs, "wickets": row.wickets,
         }
+        if include_spells:
+            record.update(dots=row.dots, games=row.games)
         if row.inning == 2:
             record["events"] = defending[row.season, row.bowling_team, row.inning, row.phase, row.bowler]
-        grid[row.inning - 1][PHASES.index(row.phase)].append(record)
-    return result
+        yield (row.season, row.bowling_team, row.inning, row.phase), record
 
 
 def profiles_from_rows(data):

@@ -88,16 +88,31 @@ const IPLSimulator = (() => {
     return {from, number: from / 6 + 1, phase, records};
   }
 
+  function checkEvents(rows) {
+    if (!Array.isArray(rows) || rows.some(e => !Array.isArray(e) || e.length !== 4 ||
+        !Number.isSafeInteger(e[0]) || e[0] < 0 || ![0, 1].includes(e[1]) ||
+        ![0, 1].includes(e[2]) || !Number.isSafeInteger(e[3]) || e[3] < 1)) {
+      throw new RangeError("Invalid historical delivery counts.");
+    }
+  }
+
+  function playerEvents(records, bowler) {
+    const player = Array.isArray(records) && records.find(p => p.name === bowler);
+    if (!player?.balls) throw new RangeError("Choose a defending bowler with a record for the next full over.");
+    checkEvents(player.events);
+    if (!player.events.length ||
+        player.events.reduce((n, e) => n + e[1] * e[3], 0) !== player.balls) {
+      throw new RangeError("Bowler deliveries disagree with legal balls.");
+    }
+    return player.events;
+  }
+
   function overPlan(season, first, second, start, bowler) {
     const over = nextOver(season, first, start?.balls ?? 0);
-    const player = over?.records.find(p => p.name === bowler);
-    if (!player?.events?.length || !player.balls ||
-        player.events.reduce((n, e) => n + e[1] * e[3], 0) !== player.balls) {
-      throw new RangeError("Choose a defending bowler with a record for the next full over.");
-    }
+    const events = playerEvents(over?.records, bowler);
     const {from, phase} = over;
     const sample = sampler(season.teams[second].bat[1][phase].events,
-      season.teams[first].bowl[1][phase].events, season.league[1][phase].events, player.events);
+      season.teams[first].bowl[1][phase].events, season.league[1][phase].events, events);
     return {from, sample};
   }
 
@@ -130,13 +145,7 @@ const IPLSimulator = (() => {
     }
   }
 
-  function simulate(season, first, second, {
-    seed = 2025, trials = 5000, target = null, start, bowler = null, compareBowler = null,
-  } = {}) {
-    if (!season?.teams || first === second ||
-        !Object.hasOwn(season.teams, first) || !Object.hasOwn(season.teams, second)) {
-      throw new RangeError("Choose two different teams from this season.");
-    }
+  function checkScenario(seed, trials, target, start, bowler, compareBowler) {
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new RangeError("Seed must be an unsigned 32-bit integer.");
     }
@@ -157,6 +166,16 @@ const IPLSimulator = (() => {
     if (compareBowler !== null && (bowler === null || bowler === compareBowler)) {
       throw new RangeError("Choose two different bowlers to compare.");
     }
+  }
+
+  function simulate(season, first, second, {
+    seed = 2025, trials = 5000, target = null, start, bowler = null, compareBowler = null,
+  } = {}) {
+    if (!season?.teams || first === second ||
+        !Object.hasOwn(season.teams, first) || !Object.hasOwn(season.teams, second)) {
+      throw new RangeError("Choose two different teams from this season.");
+    }
+    checkScenario(seed, trials, target, start, bowler, compareBowler);
     const plan = bowler === null ? null : overPlan(season, first, second, start, bowler);
     const reference = compareBowler === null ? null : overPlan(season, first, second, start, compareBowler);
     const opening = target === null ? prepare(season, first, second, 0) : null;
@@ -201,6 +220,32 @@ const IPLSimulator = (() => {
     return result;
   }
 
+  function replayHistory(history) {
+    for (const rows of [history?.bat, history?.bowl, history?.league]) checkEvents(rows);
+    return history;
+  }
+
+  // Read just the requested checkpoint. Even a hypothetical target must start
+  // from a chase that was still live, using only earlier dates for every draw.
+  function simulateReplay(row, after, {
+    seed = 2025, trials = 5000, target = row?.target, bowler = null, compareBowler = null,
+  } = {}) {
+    if (!Number.isInteger(after) || after < 15 || after > 19 || !Array.isArray(row?.overs)) {
+      throw new RangeError("Choose a completed over from 15 to 19.");
+    }
+    const start = row.overs[after - 15];
+    if (start?.balls !== after * 6 || !Number.isSafeInteger(row.target) || start.runs >= row.target) {
+      throw new RangeError("Choose an over-end score before the chase finished.");
+    }
+    checkScenario(seed, trials, target, start, bowler, compareBowler);
+    const {bat, bowl, league} = replayHistory(row.history);
+    const teams = [null, null, sampler(bat, bowl, league)];
+    const plan = name => name === null ? null : {
+      from: start.balls, sample: sampler(bat, bowl, league, playerEvents(row.priorBowlers, name)),
+    };
+    return runTrials(null, teams, seed, trials, target, start, plan(bowler), plan(compareBowler));
+  }
+
   // For the historical replay, only second-innings events from overs 16–20
   // on earlier match dates are available. Both models restart at each score
   // with the same draws as the published 15-over backtest.
@@ -210,14 +255,7 @@ const IPLSimulator = (() => {
         !Array.isArray(overs) || overs.length < 2 || overs.length > 6) {
       throw new RangeError("Expected a target, a 15-over score and the chase through its finish.");
     }
-    for (const rows of [history?.bat, history?.bowl, history?.league]) {
-      if (!Array.isArray(rows) || rows.some(e => !Array.isArray(e) || e.length !== 4 ||
-          !Number.isSafeInteger(e[0]) || e[0] < 0 || ![0, 1].includes(e[1]) ||
-          ![0, 1].includes(e[2]) || !Number.isSafeInteger(e[3]) || e[3] < 1)) {
-        throw new RangeError("Invalid historical delivery counts.");
-      }
-    }
-    const {bat, bowl, league} = history;
+    const {bat, bowl, league} = replayHistory(history);
     const teams = [null, null, sampler(bat, bowl, league)];
     const leagueOnly = [null, null, sampler([], [], league)];
     return overs.map(({runs, wickets, balls}, i) => {
@@ -238,7 +276,7 @@ const IPLSimulator = (() => {
     });
   }
 
-  return {simulate, phaseIndex, replayChase, nextOver, bowlerInputs};
+  return {simulate, simulateReplay, phaseIndex, replayChase, nextOver, bowlerInputs};
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = IPLSimulator;

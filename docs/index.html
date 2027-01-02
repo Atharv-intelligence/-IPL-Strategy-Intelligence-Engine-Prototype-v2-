@@ -237,6 +237,13 @@
         <p id="simError" role="alert" hidden></p>
         <p id="scenarioWarning" role="alert" hidden>This link has invalid settings. Showing the default 2025 match.</p>
         <div id="simulation">
+          <div id="historyBasis" hidden>
+            <div class="modes" role="group" aria-label="Records for this simulation">
+              <button type="button" id="earlierDates" aria-pressed="false">Earlier dates</button>
+              <button type="button" id="wholeSeason" aria-pressed="true">Full season</button>
+            </div>
+            <p class="team-caption" id="basisNote" role="status"></p>
+          </div>
           <section id="overChoice" aria-labelledby="overTitle" hidden>
             <div class="line">
               <strong id="overTitle">Next over</strong>
@@ -261,12 +268,14 @@
                 <button class="link" id="customChase" type="button">Remove match limits</button>
               </div>
               <ul id="limitsList" aria-labelledby="limitsTitle"></ul>
+              <p class="team-caption" id="shortRecords" hidden></p>
             </div>
             <p class="team-caption" id="overHint"></p>
+            <button class="link" type="button" id="earlierExample" hidden>Compare bowlers in the final →</button>
             <details id="overCompare">
               <summary>Compare bowling choices</summary>
               <div class="scroll"><table id="overTable" aria-label="Simulated wins and ties by next bowler"></table></div>
-              <p class="team-caption">All options use the same starting score and seed. Only the selected over changes. The team mix is the full-season reference.</p>
+              <p class="team-caption">All options use the same starting score, dates and seed. Only the selected over changes.</p>
             </details>
             <details id="overInputs" hidden>
               <summary>How this over is modelled</summary>
@@ -289,7 +298,7 @@
             </details>
           </section>
           <p class="team-caption" id="simCaption"></p>
-          <p class="team-caption" id="finalContext" hidden>2025 final · The chart compares one simulated finish with the actual chase. The simulation uses the whole season, including this final.</p>
+          <p class="team-caption" id="finalContext" hidden></p>
           <div id="outcome" aria-live="polite" aria-atomic="true"></div>
           <div id="rangeSummary"></div>
           <div id="nextOver" hidden>
@@ -421,7 +430,10 @@
         </div>
       </div>
       <p id="replayHistory" class="team-caption"></p>
-      <button type="button" class="link" id="tryReplay">Try this score with full-season data ↑</button>
+      <div class="line">
+        <button type="button" class="link" id="tryEarlier">Simulate with earlier dates ↑</button>
+        <button type="button" class="link" id="tryReplay">Try this score with full-season data ↑</button>
+      </div>
       <h2 class="replay-benchmark">Did team history help after 15 overs?</h2>
       <p id="replaySummary"></p>
       <p class="team-caption">Brier score measures the average squared error in the chance of reaching the target. Lower is better. A tie counts as a missed target.</p>
@@ -444,15 +456,16 @@
     </section>
     <details id="teamMethod" class="panel">
       <summary>How the analysis and simulation work</summary>
-      <p>In chase mode you can assign the next complete over to a bowler with at least 24 legal balls across three matches in that phase while defending. The simulator blends the bowler’s deliveries with 60 events from the team’s usual smoothed bowling record. The batting half stays fixed. Byes, run-outs, wides and no-balls affect the simulated score as recorded. It uses the whole season and cannot isolate the bowler’s individual impact.</p>
-      <p>When you load a replay score, the picker includes only bowlers already seen in that chase. Anyone who bowled in the previous over or has used four overs sits out. A split over counts for both bowlers. A player making a late first appearance could also be available. Fitness and substitutions are unknown. Editing the score or teams starts a custom scenario where you check availability yourself. The team mix always uses all season records for that phase.</p>
+      <p>In chase mode you can assign the next complete over to a bowler with at least 24 legal balls across three matches in that phase while defending. The simulator blends the bowler’s deliveries with 60 events from the team’s usual smoothed bowling record. The batting half stays fixed. Byes, run-outs, wides and no-balls affect the simulated score as recorded. The simulation cannot isolate the bowler’s individual impact.</p>
+      <p>When you load a replay score, the picker includes only bowlers already seen in that chase. Anyone who bowled in the previous over or has used four overs sits out. A split over counts for both bowlers. A player making a late first appearance could also be available. Fitness and substitutions are unknown. Editing the score or teams starts a custom full-season scenario where you check availability yourself.</p>
+      <p>For a replay score, <strong>Earlier dates</strong> restricts all simulation records to standard 2025 chases before match day. If no bowler qualifies, the team mix still uses those earlier games. <strong>Full season</strong> includes this match, later fixtures and shortened games. The separate phase and bowling tables always cover the full season.</p>
       <p>Choose a bowler, then use <strong>Compare with</strong> to select another eligible bowler or the team mix. The change is your pick’s simulated win share minus the alternative’s for the defending team. Each pair uses the same starting score and random draws. A tie counts as a win for neither side. The standard error measures simulation noise only. It excludes uncertainty from limited records and model assumptions. The historical replay uses its original team and league models.</p>
       <p>Each team’s record covers all opponents in the chosen season, innings and phase. The vertical marker shows the league rate. Runs per over use six legal balls. Wicket and dot rates use 100 legal balls. Super Overs are excluded. Shortened matches keep their recorded deliveries and the usual phase boundaries.</p>
       <p>The phase to review has the highest average of the batting run rate and the opponent’s runs conceded per over, relative to that phase’s league rate. Both sides need at least three matches and 60 legal balls in a phase for this comparison. These are practical cutoffs for small samples.</p>
-      <p>Each simulated delivery samples runs, legality and wicket together. The batting and bowling records get equal weight after each is blended with 120 delivery events drawn proportionally from the season’s league record for that innings and phase. That smoothing weight is a modelling choice. Smaller samples rely more on the league.</p>
+      <p>Each simulated delivery samples runs, legality and wicket together. The batting and bowling records get equal weight after each is blended with 120 delivery events drawn proportionally from the selected league record for that innings and phase. That smoothing weight is a modelling choice. Smaller samples rely more on the league.</p>
       <p>Innings end at 120 legal balls, 10 wickets or a successful chase. Ties stand. The score range runs from the 10th to the 90th percentile. The chart shows the first trial. In chase mode the dashed line marks the target. Comparing targets reuses the same random draws. Run again changes the seed and Reset restores it.</p>
       <p>To resume a chase, enter the score, wickets lost and completed overs. Only balls still to come are simulated. Wickets lost reduce how many more wickets the team can afford. The scoring rates for a phase stay the same regardless of wickets in hand. Target comparisons skip scores the side has already reached.</p>
-      <p>The model assumes independent deliveries. It omits lineups, venues, weather, revised targets, free hits and changes of tactics under pressure. The season data includes the final. These scenarios cannot predict the outcome of a future match.</p>
+      <p>The model assumes independent deliveries. It omits lineups, venues, weather, revised targets, free hits and changes of tactics under pressure. These scenarios cannot predict the outcome of a future match.</p>
       <p>In a separate replay of 61 matches in 2025, the simulated first-innings median missed by 29.28 runs on average. Using the median of earlier totals missed by 28.56. Both used only completed first innings from earlier dates in that season. This test covers first-innings scores only. <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#how-well-did-the-score-ranges-hold-up" target="_blank" rel="noopener">See the replay and tests ↗</a></p>
     </details>
   </section>

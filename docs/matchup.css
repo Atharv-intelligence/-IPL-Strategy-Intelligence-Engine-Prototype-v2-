@@ -560,7 +560,7 @@ footer span { margin-right: auto }
 #nextOver { margin-top: 12px }
 #reviewDefence { padding-top: 3px }
 #bowling, #chaseCheck { margin-bottom: 20px; scroll-margin-top: 16px }
-#reviewChases, #chaseCheck a, .replay-jump, #replaySpell, #tryReplay {
+#reviewChases, #chaseCheck a, .replay-jump, #replaySpell, #tryReplay, #tryEarlier, #earlierExample {
   display: inline-block; font-size: 13px; color: var(--a); padding: 10px 0
 }
 .replay-jump { margin-bottom: -12px; font-weight: 600 }
@@ -568,7 +568,12 @@ footer span { margin-right: auto }
 .replay-tools label { flex: 1 1 250px; max-width: 410px }
 #copyReplay, #replaySwing { font-size: 13px }
 #replaySwing { color: var(--a); min-height: 42px; text-align: left }
-#replaySwing:hover, #tryReplay:hover { text-decoration: underline }
+#replaySwing:hover, #tryReplay:hover, #tryEarlier:hover, #earlierExample:hover { text-decoration: underline }
+#historyBasis .modes { margin: 10px 0 4px }
+#historyBasis [aria-pressed="true"], #tryEarlier { color: var(--a) }
+#tryReplay { color: var(--muted) }
+#basisNote, #shortRecords { margin: 6px 0 }
+#earlierExample { text-align: left; padding-top: 3px }
 .replay-grid {
   display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px 5%;
   padding: 20px; margin-bottom: 12px; background: var(--bg); border-radius: 12px;

@@ -11,7 +11,7 @@ from analytics import chase_backtest
 from analytics.feature_engineering import create_phase_feature
 from analytics.matchup_analysis import create_matchup_stats
 from analytics.preprocessing import MATCH_PATH, load_data, with_match_context
-from analytics.team_profiles import export_profiles
+from analytics.team_profiles import bowler_records, export_profiles
 
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
@@ -93,6 +93,9 @@ def replay_records(rows, days, observed, results):
                 "league": season["league"][1][2]["events"],
             }
     records = results.reset_index().to_dict("records")
+    # Include warm-up games outside the replay list. The model may use only
+    # standard chases on earlier dates, including on doubleheader days.
+    death = rows.loc[rows.inning.eq(2) & rows.phase.eq("Death")]
     for record in records:
         match_id = record["match_id"]
         spells = opening.loc[match_id]
@@ -101,6 +104,8 @@ def replay_records(rows, days, observed, results):
         record["openingBowlers"] = spells.map(list).tolist()
         record["overs"] = checkpoints[match_id]
         record["history"] = history[match_id]
+        prior = death.loc[death.date.lt(record["date"]) & death.bowling_team.eq(record["first"])]
+        record["priorBowlers"] = [player for _, player in bowler_records(prior)]
     return records
 
 

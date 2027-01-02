@@ -818,6 +818,62 @@ async function check(browser, width, demo) {
   await page.click("#customChase");
   assert.deepEqual(await choices(), ["Team mix", "B Kumar", "JR Hazlewood"]);
   assert.ok(await page.locator("#overLimits").isHidden());
+  assert.ok(await page.locator("#historyBasis").isHidden());
+  // Reproduce the replay before adding a bowler. At this date Rajasthan's
+  // opponents have no available death bowler with enough earlier history.
+  await page.goto(demo + "?replay=1473479&over=18#chaseCheck");
+  await page.click("#tryEarlier");
+  await contains("basisNote", "40 standard games before 24 Apr 2025");
+  await contains("outcome", "1,250 wins", "278 ties", "3,472 wins");
+  await contains("defenceRecord", "11.74", "94 legal balls", "Earlier dates");
+  await contains("limitsList", "B Kumar", "4/4", "Last over · At limit");
+  await contains("shortRecords", "JR Hazlewood (23 balls, 3 matches)", "Yash Dayal (11 balls, 2 matches)");
+  assert.deepEqual(await choices(), ["Team mix"]);
+  assert.ok(await picker.isDisabled());
+  await page.click("#wholeSeason");
+  await contains("basisNote", "Includes this match");
+  await select("overBowler", "JR Hazlewood");
+  await select("compareBowler", "Yash Dayal");
+  await page.click("#earlierDates");
+  assert.ok(await page.locator("#overDelta").isHidden());
+  assert.equal(await picker.inputValue(), "");
+  assert.equal(await alternative.inputValue(), "");
+  await noOverflow();
+
+  await page.click("#earlierExample");
+  await contains("basisNote", "68 standard games before 3 Jun 2025");
+  await contains("finalContext", "earlier dates only");
+  assert.deepEqual(await choices(), ["Team mix", "B Kumar", "JR Hazlewood", "Yash Dayal"]);
+  await contains("defenceRecord", "10.95", "154 legal balls");
+  await contains("overDelta", "93.74%", "92.60%", "+1.14 percentage points", "57 more wins", "0.32 points");
+  await contains("pickSample", "35 legal balls", "4 matches");
+  await contains("referenceSample", "29 legal balls", "4 matches");
+  await contains("rangeSummary", "22.2%", "5.3%", "0.7%");
+  await page.click("#overInputs summary");
+  await contains("auditCommand", "--match 1473511 --after 15 --earlier");
+  await contains("inputSample", "36 deliveries");
+  await contains("pairedCounts", "160 pairs", "103");
+  await page.click("#overCompare summary");
+  await page.locator("#overTable tbody").waitFor();
+  await contains("overTable", "93.30%", "92.70%", "93.74%", "92.60%");
+  await noOverflow();
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
+  await page.click("#copyScenario");
+  const earlier = new URL(await fallback.inputValue());
+  assert.equal(earlier.searchParams.get("history"), "earlier");
+  await page.goto(demo + earlier.search + earlier.hash);
+  await contains("overDelta", "93.74%", "92.60%");
+  await page.click("#wholeSeason");
+  await contains("overDelta", "90.44%", "91.10%", "-0.66 percentage points");
+  await contains("finalContext", "including this final");
+  await page.click("#earlierDates");
+  await page.click("#swapBowlers");
+  await contains("overDelta", "-1.14 percentage points", "57 fewer wins");
+  await page.click("#rerun");
+  assert.equal(await page.getAttribute("#earlierDates", "aria-pressed"), "true");
+  await page.fill("#chaseRuns", "118");
+  assert.ok(await page.locator("#historyBasis").isHidden());
+  await contains("overHint", "Custom chase", "Full season");
   if (width === 390) {
     await page.goto(demo + "?fixture=1473479&after=17#simulator");
     assert.deepEqual(await choices(), ["Team mix", "B Kumar", "Yash Dayal"]);
@@ -831,6 +887,9 @@ async function check(browser, width, demo) {
     await page.click("#freshChase");
     assert.ok(await page.locator("#overLimits").isHidden());
     for (const invalid of ["fixture=1473479&after=18&bowler=B+Kumar", "fixture=1473479&after=18&runs=165",
+                           "fixture=1473479&after=18&history=earlier&bowler=JR+Hazlewood",
+                           "fixture=1473511&after=15&history=earlier&history=earlier",
+                           "fixture=1473511&after=15&history=unknown", "target=191&history=earlier",
                            "fixture=1473479&after=18&compareBowler=Yash+Dayal",
                            "fixture=1473479&after=18&bowler=Yash+Dayal&compareBowler=B+Kumar",
                            "fixture=1473479&after=18&bowler=Yash+Dayal&compareBowler=Yash+Dayal",

@@ -49,11 +49,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--match", type=int, default=1473479, help="2025 replay match ID")
     parser.add_argument("--after", type=int, choices=range(15, 20), default=18, help="Overs completed")
+    parser.add_argument("--earlier", action="store_true",
+                        help="Use only standard 2025 chases on dates before the selected match")
     args = parser.parse_args()
     with closing(sqlite3.connect(":memory:")) as db:
         db.row_factory = sqlite3.Row
         load_season(db)
-        rows = [r for r in db.execute(QUERY)
+        rows = [r for r in db.execute(QUERY, vars(args))
                 if r["match_id"] == args.match and r["after_over"] == args.after]
     if not rows:
         parser.error("No active replay for this match and over. Check docs/chase-replay.csv.")
@@ -61,7 +63,12 @@ def main():
     game = rows[0]
     print(f"{args.match} | {game['defending']} defending | {game['runs']}/{game['wickets']} "
           f"after {args.after} | {game['target'] - game['runs']} needed from {6 * (20 - args.after)}")
+    if args.earlier:
+        print(f"Sample limited to {game['prior']} standard 2025 games before {game['date']}.")
     print("Season sample in overs 16–20 while defending | Figures are runs/wickets")
+    if game["bowler"] is None:
+        print("No bowler has 24 legal balls across at least three matches. Using the team mix.")
+        return
     print(f"{'Bowler':<23} {'Used':>4}  {'Status':<11} {'Matches':>7} {'Legal':>6} "
           f"{'All':>5} {'Bowler':>8} {'Team':>8} {'Weight':>7}")
     for row in rows:
@@ -72,6 +79,8 @@ def main():
               f"{row['balls']:>6} {row['deliveries']:>5} {bowler:>8} {team:>8} {weight:>7}")
     print("previous = bowled last over | quota = four overs used | both = both limits | unseen = yet to bowl")
     print("Weight is the selected bowler's direct share of the delivery model for one over.")
+    if not any(row["status"] == "available" for row in rows):
+        print("No qualifying bowler can return for this over. Using the team mix.")
 
 
 if __name__ == "__main__":

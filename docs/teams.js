@@ -20,7 +20,7 @@
   const code = name => name === "Punjab Kings" ? "PBKS" : name === "Kings XI Punjab" ? "KXIP"
     : name.split(" ").map(word => word[0]).join("");
   let inning = 0, fixed = false, seed = 2025;
-  let loadedChase = null;
+  let loadedChase = null, earlier = false;
 
   function choose(select, names, value) {
     select.replaceChildren(...names.map(name => new Option(name, name)));
@@ -318,6 +318,9 @@
   function sampleCard([opening, chase], a, b, goal, start) {
     const actual = finalScorecard(start, goal);
     el("finalContext").hidden = !actual;
+    if (actual) el("finalContext").textContent =
+      "2025 final · The chart compares one simulated finish with the actual chase. " +
+      (earlier ? "The simulation uses earlier dates only." : "The simulation uses the whole season, including this final.");
     const score = s => `${s.runs}/${s.wickets}`;
     const legend = (name, s, cls) => `<span class="${cls}">${name} ${score(s)} (${overs(s.balls)})</span>`;
     el("sampleTitle").textContent = actual ? "Last five overs" : opening ? "One simulated match" : "One simulated chase";
@@ -355,11 +358,31 @@
         `<tr>${cards.map(s => cells(s.overs[i])).join("")}</tr>`).join("") + "</tbody>";
   }
 
-  // Only the recorded part of this chase determines workloads. The phase
-  // sample filter and simulation still use the full season.
+  function excluded(name, index) {
+    return inning === 1 && phase.value === phases[index] && omitted.has(name);
+  }
+
+  // Workloads always stop at the selected score, regardless of the sample dates.
   function matchOptions(players, completed) {
     const usage = IPLBowling.usageAt(loadedChase, completed);
     const date = shortDate.format(new Date(loadedChase.date));
+    el("earlierDates").setAttribute("aria-pressed", earlier);
+    el("wholeSeason").setAttribute("aria-pressed", !earlier);
+    el("basisNote").textContent = earlier
+      ? `Bowler, team and league records from ${loadedChase.prior} standard games before ${date} 2025. Editing the score returns to full season.`
+      : "Includes this match and any later games. Choose Earlier dates to exclude them.";
+    const short = el("shortRecords");
+    const missing = [];
+    if (earlier) {
+      for (const {name, canBowl} of usage) {
+        if (!canBowl || excluded(name, 2)) continue;
+        const p = loadedChase.priorBowlers.find(record => record.name === name);
+        if (p && eligible(p)) continue;
+        missing.push(`${name} (${p?.balls ?? 0} balls, ${p?.matches ?? 0} ${p?.matches === 1 ? "match" : "matches"})`);
+      }
+    }
+    short.hidden = !missing.length;
+    short.textContent = missing.length ? "Overs left but too little earlier history · " + missing.join(" · ") : "";
     el("limitsTitle").textContent = `${date} 2025 · Overs used`;
     const list = el("limitsList");
     list.replaceChildren();
@@ -399,8 +422,8 @@
     const balls = start?.balls ?? 0;
     const over = IPLSimulator.nextOver(season(), first.value, balls);
     const side = code(first.value);
-    const pool = over ? over.records.filter(p => eligible(p) &&
-      !(inning === 1 && phase.value === phases[over.phase] && omitted.has(p.name))) : [];
+    const records = earlier ? loadedChase.priorBowlers : over?.records;
+    const pool = over ? records.filter(p => eligible(p) && !excluded(p.name, over.phase)) : [];
     const players = loadedChase ? matchOptions(pool, balls / 6) : pool;
     const key = [year.value, first.value, over?.number].join("/");
     const sameOver = picker.dataset.key === key;
@@ -420,17 +443,21 @@
     picker.onchange = () => run(picker.value,
       picker.value && picker.value === alternative.value ? player.name : alternative.value);
     picker.disabled = el("overCompare").hidden = !players.length;
+    el("earlierExample").hidden = !earlier || players.length >= 2;
     el("overTitle").textContent = over ? `${side} · ${phases[over.phase]} · over ${over.number}` : "Final over in progress";
     const hint = el("overHint");
     if (!over) {
       hint.textContent = "No full over remains. The current over continues with the team mix.";
     } else if (loadedChase) {
-      hint.textContent = (players.length ? "" : "No one qualifies. Using the team mix. ") +
-        "Pick a bowler already used in this chase who sat out the last over and has overs left. Full-season minimum of 24 legal balls across 3 matches in this phase.";
+      const rule = "Minimum of 24 legal balls across 3 matches in this phase " +
+        (earlier ? "before match day." : "in the full season.");
+      hint.textContent = players.length
+        ? "Pick a bowler already used in this chase who sat out the last over and has overs left. " + rule
+        : "No one qualifies. Using the team mix. " + rule;
     } else {
       const prefix = balls % 6 ? `The team mix finishes over ${over.number - 1}. ` : "";
       hint.textContent = prefix + (players.length
-        ? "Custom chase · Check the previous bowler and overs left. Minimum of 24 legal balls across 3 matches in this phase."
+        ? "Custom chase · Full season · Check the previous bowler and overs left. Minimum of 24 legal balls across 3 matches in this phase."
         : `No available bowler meets the 24-ball and 3-match minimum. Using the team mix.`);
     }
     return {over, players, player, reference};
@@ -467,7 +494,7 @@
       (over.number < 20 ? " The team mix resumes after this over." : ""));
     el("inputAudit").hidden = !loadedChase;
     el("auditCommand").textContent = loadedChase
-      ? `python -m analytics.bowling_check --match ${loadedChase.match_id} --after ${over.number - 1}` : "";
+      ? `python -m analytics.bowling_check --match ${loadedChase.match_id} --after ${over.number - 1}` + (earlier ? " --earlier" : "") : "";
   }
 
   function showBowlerComparison(choice, result, goal, simulate) {
@@ -551,12 +578,15 @@
     if (!start) return;
     const over = IPLSimulator.nextOver(season(), first.value, start.balls);
     const index = over?.phase ?? IPLSimulator.phaseIndex(start.balls);
-    const record = season().teams[first.value].bowl[1][index];
+    const record = earlier ? {
+      runs: loadedChase.history.bowl.reduce((n, [runs, , , count]) => n + runs * count, 0),
+      balls: loadedChase.history.bowl.reduce((n, [, legal, , count]) => n + legal * count, 0),
+    } : season().teams[first.value].bowl[1][index];
     const history = record.balls
       ? `${rate(record).toFixed(2)} runs conceded per over across ${record.balls} legal balls`
       : "No legal balls recorded";
     el("defenceRecord").textContent = `${defending} defending · Overs ${windows[index]} · ${history}` +
-      (small(record) ? " · Small sample" : "");
+      (earlier ? " · Earlier dates" : small(record) ? " · Small sample" : "");
     const review = el("reviewDefence");
     review.textContent = `Review ${defending} bowlers for over ${over?.number ?? 20}${loadedChase ? " · Full season" : ""} ↓`;
     review.onclick = () => {
@@ -611,13 +641,15 @@
         link.search = new URLSearchParams({replay: row.match_id, over});
         copyPublicLink(link.href, share, status, "Replay link copied.", "Select and copy this replay link.");
       };
-      el("tryReplay").onclick = () => {
-        restore(new URLSearchParams({fixture: row.match_id, after: over}));
+      function loadScore(options) {
+        restore(new URLSearchParams({fixture: row.match_id, after: over, ...options}));
         const simulator = el("simulator");
         simulator.tabIndex = -1;
         simulator.focus({preventScroll: true});
         simulator.scrollIntoView();
-      };
+      }
+      el("tryReplay").onclick = () => loadScore({});
+      el("tryEarlier").onclick = () => loadScore({history: "earlier"});
     }
 
     // A completed chase has no remaining deliveries to simulate. Keep the
@@ -714,6 +746,8 @@
 
   function run(requested, compare) {
     clearShare();
+    if (!loadedChase) earlier = false;
+    el("historyBasis").hidden = !loadedChase;
     const {start, error} = readChase();
     const valid = !error;
     el("simError").textContent = error ?? "";
@@ -733,8 +767,11 @@
         `${(6 * needed / left).toFixed(2)} per over`;
     }
     const choice = chooseBowler(start, requested, compare);
-    const simulate = (target, bowler = choice?.player?.name ?? null, compareBowler = null) =>
-      IPLSimulator.simulate(season(), first.value, second.value, {seed, trials, target, start, bowler, compareBowler});
+    const simulate = (target, bowler = choice?.player?.name ?? null, compareBowler = null) => {
+      const options = {seed, trials, target, bowler, compareBowler};
+      return earlier ? IPLSimulator.simulateReplay(loadedChase, start.balls / 6, options)
+        : IPLSimulator.simulate(season(), first.value, second.value, {...options, start});
+    };
     const result = simulate(goal, choice?.player?.name, choice?.reference?.name);
     if (choice) showBowlerComparison(choice, result, goal, simulate);
     const pct = count => (100 * count / trials).toFixed(1) + "%";
@@ -743,6 +780,7 @@
     const state = start ? `${start.runs}/${start.wickets} after ${overs(start.balls)} overs` : "20 overs";
     el("simCaption").textContent = fixed ? `${b} chasing ${goal} against ${a} · ${state}` : `${a} batting first · ${b} chasing · 20 overs`;
     if (choice?.player) el("simCaption").textContent += ` · ${choice.player.name} bowls over ${choice.over.number}`;
+    if (earlier) el("simCaption").textContent += " · Earlier dates";
     el("outcome").innerHTML = `<div class="shares">` + shares.map(([team, count, cls]) =>
       `<div class="${cls}">${team}<strong>${pct(count)}</strong>${count.toLocaleString("en-GB")} ${team === "Tie" ? "ties" : "wins"}</div>`
     ).join("") + `</div><div class="split-bar" aria-hidden="true">` + shares.map(([, count, cls]) =>
@@ -790,6 +828,7 @@
     if (loadedChase) {
       url.searchParams.set("fixture", loadedChase.match_id);
       url.searchParams.set("after", start.balls / 6);
+      if (earlier) url.searchParams.set("history", "earlier");
       for (const key of ["season", "first", "second"]) url.searchParams.delete(key);
       if (!bowling) url.hash = "simulator";
     } else if (fixed && !error) url.searchParams.set("target", target.valueAsNumber);
@@ -855,8 +894,9 @@
     const bowler = params.get("bowler");
     const compare = params.get("compareBowler");
     const keys = ["season", "first", "second", "seed", "innings", "metric", "target", "phase", "omitMatch",
-      "bowler", "compareBowler", "fixture", "after", ...stateKeys];
+      "bowler", "compareBowler", "fixture", "after", "history", ...stateKeys];
     if (!teams || (linked && !loadedChase) || keys.some(key => params.getAll(key).length > 1)
+        || (params.has("history") && (!loadedChase || params.get("history") !== "earlier"))
         || (resumed && (goal === null || !stateKeys.every(key => /^\d{1,3}$/.test(params.get(key)))))
         || !phases.includes(windowName)
         || ((a !== null || b !== null) && (a === b || !Object.hasOwn(teams, a) || !Object.hasOwn(teams, b)))
@@ -866,6 +906,7 @@
       el("scenarioWarning").hidden = el("bowlingLinkWarning").hidden = false;
       return;
     }
+    earlier = params.has("history");
     seed = Number(number);
     inning = Number(chart) - 1;
     phase.value = windowName;
@@ -911,6 +952,15 @@
   }
   el("fullMatch").onclick = () => { loadedChase = null; mode(false); run(); };
   el("targetChase").onclick = () => { mode(true); showInning(1); };
+  el("earlierDates").onclick = () => { earlier = true; run(); };
+  el("wholeSeason").onclick = () => { earlier = false; run(); };
+  el("earlierExample").onclick = () => {
+    restore(new URLSearchParams({
+      fixture: final.matchId, after: 15, history: "earlier", bowler: "JR Hazlewood", compareBowler: "Yash Dayal",
+    }));
+    picker.focus({preventScroll: true});
+    el("requiredRate").scrollIntoView({block: "start"});
+  };
   alternative.onchange = () => run();
   el("swapBowlers").onclick = () => run(alternative.value, picker.value);
   function customChase() {

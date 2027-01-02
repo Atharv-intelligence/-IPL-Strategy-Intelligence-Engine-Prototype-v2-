@@ -2,8 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
-const {simulate, nextOver, bowlerInputs} = require("../docs/simulator");
-const {eligible} = require("../docs/bowling");
+const {simulate, simulateReplay, replayChase, nextOver, bowlerInputs} = require("../docs/simulator");
+const {eligible, usageAt} = require("../docs/bowling");
 
 const data = readFileSync(require.resolve("../docs/team-data.js"), "utf8");
 const seasons = JSON.parse(data.slice(data.indexOf("{"), data.lastIndexOf("}") + 1));
@@ -160,6 +160,73 @@ test("last-over comparison keeps a regulation tie separate from a successful def
   assert.equal(run({...one, bowler: compareBowler}).ties, 1);
   assert.deepEqual(run({...one, bowler, compareBowler}).comparison,
     {baselineWins: 0, delta: 1, se: null, selectedOnly: 1, referenceOnly: 0});
+});
+
+test("earlier-date team estimates match every active score in the replay chart", () => {
+  let scores = 0, options = 0, withChoice = 0, withPair = 0;
+  for (const row of season.chaseReplay) {
+    for (const point of replayChase(row).slice(0, -1)) {
+      const after = point.balls / 6;
+      const result = simulateReplay(row, after);
+      assert.equal(result.secondWins, point.teamWins);
+      assert.equal(result.firstWins + result.ties + result.secondWins, row.trials);
+      const available = usageAt(row, after).filter(p => p.canBowl).map(p => p.name);
+      const players = row.priorBowlers.filter(p => eligible(p) && available.includes(p.name));
+      scores++;
+      options += players.length;
+      if (players.length) withChoice++;
+      if (players.length > 1) withPair++;
+      for (const {name} of players) {
+        const picked = simulateReplay(row, after, {bowler: name});
+        assert.equal(picked.comparison.baselineWins, result.firstWins);
+      }
+    }
+  }
+  assert.deepEqual([scores, options, withChoice, withPair], [223, 70, 50, 19]);
+});
+
+test("2025 final compares over 16 from prior records without inspecting later scores", () => {
+  const row = season.chaseReplay.find(r => r.match_id === 1473511);
+  const bowler = "JR Hazlewood", compareBowler = "Yash Dayal";
+  const pair = {bowler, compareBowler};
+  const forward = simulateReplay(row, 15, pair);
+  const reverse = simulateReplay(row, 15, {bowler: compareBowler, compareBowler: bowler});
+  assert.deepEqual([forward.firstWins, forward.ties, forward.secondWins], [4687, 50, 263]);
+  assert.equal(reverse.firstWins, 4630);
+  assert.deepEqual(forward.sample[1].overs[0], {runs: 119, wickets: 4, balls: 90});
+  assert.deepEqual(forward.comparison, {
+    baselineWins: 4630, delta: 57 / 5000, se: Math.sqrt((263 / 5000 - (57 / 5000) ** 2) / 4999),
+    selectedOnly: 160, referenceOnly: 103,
+  });
+  assert.deepEqual(reverse.comparison, {
+    baselineWins: 4687, delta: -57 / 5000, se: forward.comparison.se,
+    selectedOnly: 103, referenceOnly: 160,
+  });
+  const snapshot = {
+    target: row.target, history: row.history, priorBowlers: row.priorBowlers,
+    overs: [row.overs[0], {get runs() { throw new Error("Read a later score"); }}],
+  };
+  assert.deepEqual(simulateReplay(snapshot, 15, pair), forward);
+  assert.equal(simulateReplay(snapshot, 15, {...pair, target: 181}).secondWins, 1108);
+  assert.equal(simulateReplay(snapshot, 15, {...pair, target: 201}).secondWins, 36);
+  const single = simulateReplay(snapshot, 15, {...pair, trials: 1, seed: 0});
+  assert.equal(single.comparison.se, null);
+  assert.notDeepEqual(single.sample, forward.sample);
+});
+
+test("replay simulations reject completed or misaligned scores and missing earlier records", () => {
+  const row = season.chaseReplay.find(r => r.match_id === 1473511);
+  const bowler = "JR Hazlewood";
+  for (const after of [14, 15.5, "16", 20]) assert.throws(() => simulateReplay(row, after), RangeError);
+  for (const options of [{target: 119}, {target: null}, {seed: -1}, {trials: 0},
+                         {compareBowler: bowler}, {bowler, compareBowler: bowler}]) {
+    assert.throws(() => simulateReplay(row, 15, options), RangeError);
+  }
+  for (const change of [
+    {overs: []}, {overs: [row.overs[1]]}, {overs: [{...row.overs[0], wickets: 10}]},
+    {target: 119}, {history: {...row.history, league: []}}, {history: null},
+    {priorBowlers: []}, {priorBowlers: [{name: bowler, balls: 24, events: [[4, 1, 0, 23]]}]},
+  ]) assert.throws(() => simulateReplay({...row, ...change}, 15, {bowler, target: 201}), RangeError);
 });
 
 // Independent enumerator for the last over: calculate the probability of

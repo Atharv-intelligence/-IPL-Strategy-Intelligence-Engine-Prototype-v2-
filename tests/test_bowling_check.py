@@ -13,30 +13,44 @@ from analytics.bowling_check import QUERY, SCHEMA, load_season
 class TestBowlingCheck(TestCase):
     @classmethod
     def setUpClass(cls):
+        def index(earlier):
+            rows = db.execute(QUERY, {"earlier": earlier}).fetchall()
+            by_key = {(r["match_id"], r["after_over"], r["bowler"]): r for r in rows}
+            if len(rows) != len(by_key):
+                raise AssertionError("A score contains duplicate bowler rows.")
+            return by_key
+
         with closing(sqlite3.connect(":memory:")) as db:
             db.row_factory = sqlite3.Row
             load_season(db)
-            rows = db.execute(QUERY).fetchall()
-        cls.by_key = {(r["match_id"], r["after_over"], r["bowler"]): r for r in rows}
-        cls.row_count = len(rows)
-
-    def test_every_replay_score_and_bowler_matches_the_browser(self):
+            cls.by_key = index(False)
+            cls.earlier = index(True)
         path = Path(__file__).resolve().parents[1] / "docs" / "team-data.js"
         script = path.read_text(encoding="utf-8")
-        season = json.loads(script[script.index("{"):script.rindex("}") + 1])["2025"]
+        cls.season = json.loads(script[script.index("{"):script.rindex("}") + 1])["2025"]
+
+    def check_replays(self, rows, earlier):
         expected = set()
-        for replay in season["chaseReplay"]:
+        for replay in self.season["chaseReplay"]:
             side = replay["first"]
-            pool = [p for p in season["teams"][side]["bowlers"][1][2]
-                    if p["balls"] >= 24 and p["matches"] >= 3]
+            players = replay["priorBowlers"] if earlier else self.season["teams"][side]["bowlers"][1][2]
+            pool = [p for p in players if p["balls"] >= 24 and p["matches"] >= 3]
             # Each name in a shared over uses one slot. Stop before the finish.
             used = Counter(name for over in replay["openingBowlers"] for name in over)
             for after, point in enumerate(replay["overs"][:-1], start=15):
                 used.update(point["bowlers"])
-                for player in pool:
-                    name = player["name"]
+                for player in pool or [None]:
+                    name = player["name"] if player else None
                     key = replay["match_id"], after, name
                     expected.add(key)
+                    row = rows[key]
+                    self.assertEqual((row["defending"], row["target"], row["runs"], row["wickets"]),
+                                     (side, replay["target"], point["runs"], point["wickets"]), key)
+                    self.assertEqual((row["date"], row["prior"]), (replay["date"], replay["prior"]), key)
+                    if player is None:
+                        self.assertEqual(row["status"], "no sample")
+                        self.assertIsNone(row["direct_weight"])
+                        continue
                     previous = name in point["bowlers"]
                     if not used[name]:
                         status = "unseen"
@@ -46,9 +60,6 @@ class TestBowlingCheck(TestCase):
                         status = "previous" if previous else "available"
                     events = player["events"]
                     with self.subTest(key=key):
-                        row = self.by_key[key]
-                        self.assertEqual((row["defending"], row["target"], row["runs"], row["wickets"]),
-                                         (side, replay["target"], point["runs"], point["wickets"]))
                         self.assertEqual((row["used"], row["previous"], row["status"]),
                                          (used[name], previous, status))
                         self.assertEqual(
@@ -63,13 +74,29 @@ class TestBowlingCheck(TestCase):
                             self.assertAlmostEqual(row["direct_weight"], 0.5 - 30 / (60 + n))
                         else:
                             self.assertIsNone(row["direct_weight"])
-        self.assertEqual(set(self.by_key), expected)
-        self.assertEqual(self.row_count, len(expected))  # No duplicate rows from joins.
-        self.assertEqual(self.row_count, 603)
+        self.assertEqual(set(rows), expected)
         self.assertEqual(len({(match, after) for match, after, _ in expected}), 223)
+
+    def test_every_replay_score_and_bowler_matches_the_browser(self):
+        self.check_replays(self.by_key, earlier=False)
+        self.assertEqual(len(self.by_key), 603)
         self.assertEqual(Counter(r["status"] for r in self.by_key.values()), {
             "available": 318, "unseen": 73, "previous": 72, "quota": 81, "both": 59,
         })
+
+    def test_earlier_history_keeps_active_scores_even_without_qualifying_bowlers(self):
+        self.check_replays(self.earlier, earlier=True)
+        self.assertEqual(Counter(r["status"] for r in self.earlier.values()), {
+            "available": 70, "unseen": 35, "previous": 14, "quota": 21, "both": 16, "no sample": 145,
+        })
+        available = Counter((match, after) for (match, after, _), row in self.earlier.items()
+                            if row["status"] == "available")
+        self.assertEqual(Counter(available.values()), {1: 31, 2: 18, 3: 1})
+        self.assertEqual(available[1473511, 15], 3)
+        self.assertEqual(self.earlier[1473479, 18, "B Kumar"]["status"], "both")
+        self.assertNotIn((1473479, 18, "JR Hazlewood"), self.earlier)
+        self.assertIn((1473450, 15, None), self.earlier)
+        self.assertFalse(any(key[:2] == (1473450, 19) for key in self.earlier))
 
     def test_rajasthan_chase_separates_workload_and_scoreboard_events(self):
         def status(after, name):
@@ -119,8 +146,27 @@ class TestBowlingCheck(TestCase):
             ball(3, 18, "X", runs=1, wide=1, out="B", kind="stumped")
             ball(3, 18, "X", runs=1, no_ball=1)
             ball(3, 18, "X", runs=6, super_over=1)
-            row, = db.execute(QUERY)
+            row, = db.execute(QUERY, {"earlier": False})
             self.assertEqual((row["match_id"], row["after_over"], row["status"]), (12, 15, "available"))
             self.assertEqual((row["matches"], row["balls"], row["deliveries"]), (3, 24, 27))
             self.assertEqual((row["charged_runs"], row["team_runs"]), (7, 9))
             self.assertEqual((row["credited_wickets"], row["team_wickets"]), (1, 2))
+
+            # Same-day, future and nonstandard games must not push X over
+            # the cutoff or alter his earlier figures.
+            db.executemany("INSERT INTO fixtures VALUES (?, ?, 160, ?, ?, ?)", [
+                (13, "2025-04-12", 20, "", "first"),
+                (14, "2025-04-06", 19, "", "first"),
+                (15, "2025-04-06", 20, "D/L", "second"),
+                (16, "2025-04-06", 20, "", "no result"),
+                (17, "2025-04-13", 20, "", "first"),
+            ])
+            for game in range(12, 18):
+                ball(game, 16, "X", runs=4)
+            earlier, = db.execute(QUERY, {"earlier": True})
+            self.assertEqual(dict(earlier), dict(row))
+            full, = db.execute(QUERY, {"earlier": False})
+            self.assertEqual((full["matches"], full["balls"]), (9, 30))
+            db.execute("UPDATE deliveries SET wide_runs = 2 WHERE match_id = 3 AND total_runs = 2")
+            empty, = db.execute(QUERY, {"earlier": True})
+            self.assertEqual((empty["match_id"], empty["after_over"], empty["status"]), (12, 15, "no sample"))

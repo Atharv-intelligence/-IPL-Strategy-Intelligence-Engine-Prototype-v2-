@@ -57,6 +57,7 @@ Rebuild the selection from the raw 2025 deliveries, match dates and chase target
 ```bash
 python -m analytics.bowling_check --match 1473479 --after 18
 python -m analytics.bowling_check --match 1473479 --after 19
+python -m analytics.bowling_check --match 1473511 --after 15 --earlier
 ```
 
 | After 18 overs | Used | Status | Legal / all deliveries | Bowler runs / wickets | Team runs / wickets | Direct weight if selected |
@@ -69,6 +70,8 @@ python -m analytics.bowling_check --match 1473479 --after 19
 
 **Reconcile Dayal’s figures.** One bye and a run-out in over 20 of match 1473479, plus two leg-byes in over 18 of match 1473511, account for the difference. A five-wide delivery and a no-ball each consume zero legal balls. His sample has 37 deliveries and 35 legal balls. The [simulator](simulator.js) gives the batting side half the weight. It blends Dayal’s 37 deliveries with 60 team events for the other half. His direct weight is **0.5 × 37 / 97 = 19.1%** of the delivery distribution. He also contributes to the team record. [See the simulated win shares](team-analysis.md#who-can-bowl-the-19th).
 
-**Audit all the choices.** The query ranks standard fixtures by date so that both games in a doubleheader have the same number of earlier matches. It builds cumulative scores, counts distinct overs per bowler and checks the previous over. It keeps players with at least 24 legal balls in three or more matches. The picker sets aside players yet to bowl because their participation is uncertain. The query uses the default shortlist before any manual exclusions.
+**Recreate the decision before the final.** Add `--earlier` to restrict the sample to standard chases on dates before the selected fixture. In the [2025 final after 15 overs](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473511&after=15&history=earlier&bowler=JR+Hazlewood&compareBowler=Yash+Dayal#simulator), Hazlewood has 35 legal balls from 36 deliveries in four earlier matches. Dayal has 29 from 31 in four matches. Their direct weights are 18.8% and 17.0%. The [simulation comparison](team-analysis.md#what-could-the-captain-know-on-match-day) shows why the dates matter.
+
+**Audit all the choices.** Bind `:earlier` to 1 for earlier dates or 0 for the full season when running the SQL directly. Both games of a doubleheader share the same earlier dates. The query builds cumulative scores, counts distinct overs per bowler and checks who bowled the previous over. It keeps players with at least 24 legal balls in three or more matches. The picker sets aside players yet to bowl because their participation is uncertain. With earlier dates, 145 scores have no qualifying sample and another 28 have no available player. The query keeps those scores so the team-only fallback can be checked.
 
 Run `python -m unittest discover -s tests -p "test_bowling_check.py" -v`. The [tests](../tests/test_bowling_check.py) reconcile 603 options across 223 scores with the bundled browser data. Of these options, 318 are available, 73 have yet to bowl and 212 fail at least one bowling limit. These checks verify the simulation inputs. They do not establish how a different bowler would have performed.
