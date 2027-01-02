@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {resolve} = require("node:path");
-const {eligible, leaders, sensitivity, usageAt} = require("../docs/bowling.js");
+const {eligible, leaders, sensitivity, usageAt, backtest} = require("../docs/bowling.js");
+const {simulateReplay} = require("../docs/simulator.js");
+const {csv} = require("../analytics/bowler_backtest.cjs");
 
 const script = readFileSync(resolve(__dirname, "../docs/team-data.js"), "utf8");
 const seasons = JSON.parse(script.slice(script.indexOf("{"), script.lastIndexOf("}") + 1));
@@ -82,6 +84,72 @@ test("both sample cutoffs are inclusive and rates are compared before rounding",
   const b = {name: "B", balls: 52, runs: 53, wickets: 0};
   assert.equal(leaders([a]), null);
   assert.deepEqual(leaders([a, b]), {runs: [b], wickets: []});
+});
+
+test("score each 2025 defence once, at its first eligible actual bowler", () => {
+  const rows = seasons[2025].chaseReplay;
+  const original = structuredClone(rows);
+  const {decisions, scored, teamBrier, bowlerBrier, better, equal} = backtest(rows, simulateReplay);
+  const published = readFileSync(resolve(__dirname, "../docs/bowler-replay.csv"), "utf8");
+  assert.equal(csv(decisions), published.replaceAll("\r\n", "\n"));
+  const counts = {};
+  for (const d of decisions) counts[d.status] = (counts[d.status] ?? 0) + 1;
+  assert.deepEqual(counts, {sample: 185, unseen: 9, scored: 15, later: 14});
+  assert.equal(decisions.length, 223);
+  assert.equal(scored.length, 15);
+  assert.equal(new Set(scored.map(d => d.matchId)).size, 15);
+  assert.deepEqual([better, equal], [7, 1]);
+  assert.ok(Math.abs(teamBrier - 0.102350968) < 1e-12);
+  assert.ok(Math.abs(bowlerBrier - 0.10433329866666666) < 1e-12);
+  const april = decisions.filter(d => d.matchId === 1473479);
+  assert.deepEqual(april.map(d => d.status), ["sample", "sample", "scored", "sample", "sample"]);
+  assert.deepEqual(april[2], {
+    matchId: 1473479, date: "2025-04-24", after: 17, bowler: "B Kumar", balls: 24, matches: 3,
+    status: "scored", defended: 1, teamWins: 3933, bowlerWins: 3891, trials: 5000,
+    teamLoss: (3933 / 5000 - 1) ** 2, bowlerLoss: (3891 / 5000 - 1) ** 2,
+  });
+  assert.equal(april[3].bowler, "JR Hazlewood");
+  assert.equal(april[3].balls, 23);
+  assert.equal(april[3].bowlerWins, undefined);
+  const final = decisions.filter(d => d.matchId === 1473511);
+  assert.deepEqual(final.map(d => d.status), ["scored", "later", "later", "later", "later"]);
+  assert.deepEqual(final.map(d => d.bowlerWins), [4687, 4211, 4655, 4961, 4995]);
+  assert.deepEqual(rows, original);
+});
+
+test("a split final over uses its first bowler and a regulation tie is not a defence", () => {
+  const start = {runs: 145, wickets: 9, balls: 90, bowlers: ["E"]};
+  const row = {
+    match_id: 1, date: "2025-04-01", target: 150, history: {}, result: "tie",
+    openingBowlers: Array.from("ABCDEABCDEABCD", name => [name]),
+    overs: [start, {bowlers: ["A", "B"], get runs() { assert.fail("inspected the finish"); }}],
+    priorBowlers: [{name: "A", balls: 24, matches: 3}],
+  };
+  const simulate = (snapshot, after, options) => {
+    assert.deepEqual(snapshot, {target: 150, history: {}, priorBowlers: row.priorBowlers, overs: [start]});
+    assert.equal(after, 15);
+    assert.deepEqual(options, {seed: 2025, trials: 5000, bowler: "A"});
+    return {firstWins: 1000, comparison: {baselineWins: 2500}};
+  };
+  const report = backtest([row], simulate);
+  assert.equal(report.scored[0].defended, 0);
+  assert.equal(report.teamBrier, 0.5 ** 2);
+  assert.equal(report.bowlerBrier, 0.2 ** 2);
+  assert.throws(() => backtest([row, row], simulate), RangeError);
+  assert.throws(() => backtest([{...row, result: "no result"}], simulate), RangeError);
+});
+
+test("blocked or unseen bowlers and thin samples produce no scored matches", () => {
+  const row = {
+    match_id: 1, result: "second", openingBowlers: Array.from("ABCDEABCDEABCD", name => [name]),
+    overs: ["E", "E", "F", "A", "B", "A"].map(name => ({bowlers: [name]})),
+    priorBowlers: [{name: "A", balls: 23, matches: 4}, {name: "B", balls: 30, matches: 2}],
+  };
+  const report = backtest([row], () => assert.fail("simulated an ineligible bowler"));
+  assert.deepEqual(report.decisions.map(d => d.status), ["limit", "unseen", "sample", "sample", "limit"]);
+  assert.deepEqual([report.scored, report.teamBrier, report.bowlerBrier], [[], null, null]);
+  row.overs.at(-1).bowlers = [];
+  assert.throws(() => backtest([row], simulateReplay), RangeError);
 });
 
 test("leaving out a shared match removes both spells and keeps the shortlist fixed", () => {

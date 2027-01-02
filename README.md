@@ -20,6 +20,8 @@ With seed 2025, Bengaluru won **57.36%** using the team mix and **53.32%** with 
 
 **Does the date cutoff change the bowling choice?** [Take the 16th over of the 2025 final](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?fixture=1473511&after=15&history=earlier&bowler=JR+Hazlewood&compareBowler=Yash+Dayal#simulator). With Punjab needing 72 off 30, Bengaluru won **93.74%** of simulations with JR Hazlewood and **92.60%** with Yash Dayal using only earlier dates. Switch to **Full season** and the order reverses. Each bowler had only four qualifying matches before the final. [Check the samples and uncertainty](docs/team-analysis.md#what-could-the-captain-know-on-match-day).
 
+**Did knowing the next bowler help?** [Review the 2025 final](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473511&over=15#bowlerCheck) and select **Simulate this choice** to try another bowler at the same score. Across 15 qualifying matches, adding the recorded bowler brought seven estimates closer to the result, moved seven further away and left one unchanged. The team mix had slightly lower average error. [Verify the 15-match test](docs/team-analysis.md#testing-the-next-bowler).
+
 ## Which over changed the chase?
 
 [Replay Rajasthan’s chase against Bengaluru](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=19#chaseCheck). Select overs **18** and **19**. Rajasthan went from needing 18 off 12 to needing 17 off six. Its share of successful team simulations fell from **69.44% to 12.86%** after a one-run, two-wicket over. That was the largest change between consecutive over-end estimates in the 55 chases tested.
@@ -126,6 +128,8 @@ If you change the simulator or its input data, run `python -m analytics.chase_ba
 Run `python -m analytics.build_demo` from the same environment. It refreshes the embedded records in [the browser page](docs/index.html) and bundles the stylesheet, stadium artwork and licensed fonts into one HTML file in `docs/ipl-matchups.zip`. The [builder](analytics/build_demo.py) uses the same scoring functions as Streamlit and stores totals per batter, bowler, match, innings and phase. The browser pools these totals, counts distinct matches and applies the ball cutoff. The offline version supports one season and one venue at a time, or all of either.
 
 The same build regenerates `docs/team-data.js` from [team profiles](analytics/team_profiles.py) and embeds the [simulator](docs/simulator.js), [bowling comparisons](docs/bowling.js) and team controls in the ZIP. Run `node --test tests/simulator.cjs tests/bowling.cjs tests/next_over.cjs` to check the simulator and bowling decisions.
+
+Run `node analytics/bowler_backtest.cjs` to check all 223 over-end decisions against the [saved results](docs/bowler-replay.csv). See [how to reproduce the comparison](docs/team-analysis.md#testing-the-next-bowler) before updating those results.
 
 Use the palette icon to switch between Floodlights, Sunset and Day match without changing the selected players. The browser remembers the theme when local storage is available. The page serves [Inter](docs/assets/inter-LICENSE.txt) and [Barlow Condensed](docs/assets/barlow-LICENSE.txt) locally from [Fontsource](https://fontsource.org/). The ZIP includes both font licenses.
 

@@ -61,7 +61,7 @@ The [Python tests](../tests/test_team_profiles.py) reconcile each spell with the
 
 **How the decision enters the model.** The batting half of the [simulator](simulator.js) stays the same. Let D be the usual league-smoothed distribution for the defending side. For a bowler with N recorded deliveries in this phase, replace the bowling half for one over with `(bowler event counts + 60 × D) / (N + 60)`. The 60-event weight is a modelling choice that limits the influence of short samples. Dayal’s 37 deliveries account for 37/97 of that bowling half. We use the actual team score and wickets on those deliveries, including byes and run-outs. In his case that gives 67 runs and four team wickets, compared with 64 runs charged and three wickets credited to him.
 
-**Uncertainty.** Each paired trial uses the same seed and random draws by delivery index. A different number of illegal deliveries can shift the draw used at a later legal ball. The displayed change averages the difference between two defending-win indicators. The standard error is the sample standard deviation of those differences divided by the square root of 5,000. We flag gaps within two standard errors. This describes sampling noise only. Player records are small and cover all opponents in the chosen period. The [earlier-date replay](#testing-the-last-five-overs) tests team and league models only. The bowler option has no demonstrated predictive accuracy or causal interpretation.
+**Uncertainty.** Each paired trial uses the same seed and random draws by delivery index. A different number of illegal deliveries can shift the draw used at a later legal ball. The displayed change averages the difference between two defending-win indicators. The standard error is the sample standard deviation of those differences divided by the square root of 5,000. We flag gaps within two standard errors. This describes sampling noise only. Player records are small and cover all opponents in the chosen period. In the [test of the recorded next bowler](#testing-the-next-bowler), adding the bowler did not reduce average error. The comparison cannot establish what would have happened with a different bowler.
 
 The [delivery tests](../tests/test_team_profiles.py) verify the individual event counts. The [next-over tests](../tests/next_over.cjs) reproduce the table and compare 50,000 trials per option with exact enumeration for this final over.
 
@@ -165,6 +165,39 @@ The recorded finish appears separately, including ties, all-outs and part overs.
 python -m unittest discover -s tests -p 'test_replay_history.py'
 node --test tests/simulator.cjs
 ```
+
+## Testing the next bowler
+
+Does knowing who starts the next over improve the estimate of an outright defence? In the **15 qualifying matches**, the team mix had slightly lower average error. Adding the bowler helped in seven matches, hurt in seven and left one estimate unchanged. Nine defending sides won and six targets were reached.
+
+| Estimate of an outright defence | Team mix | With recorded bowler |
+| --- | ---: | ---: |
+| Brier score from 5,000 trials per decision | 0.102351 | 0.104333 |
+| Brier score from summing model probabilities | 0.101706 | 0.104212 |
+
+The Brier score averages `(estimated probability − outcome)²` across matches. Lower is better. An outright defence scores 1, a successful chase or regulation tie scores 0. The [55-match comparison](#testing-the-last-five-overs) below measures a different outcome at a fixed point in the chase.
+
+**Try two decisions.** In the [2025 final](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473511&over=15#bowlerCheck), Punjab needed 72 off 30. JR Hazlewood had 35 legal balls in four qualifying matches. Using him for over 16 raised Bengaluru’s simulated win share from 93.30% to 93.74%. Punjab actually scored 17 without losing a wicket that over and Bengaluru won by six runs. [Against Rajasthan on 24 April](https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/?replay=1473479&over=17#bowlerCheck), adding B Kumar for over 18 lowered Bengaluru’s estimate from 78.66% to 77.82%. Bengaluru won that match too. Select **Simulate this choice** to compare other eligible bowlers at the same score.
+
+**Which decisions count?** The [audit file](bowler-replay.csv) covers 223 active scores after overs 15–19 in the 55 standard chases with at least ten earlier 2025 matches. We identify the bowler from the first delivery of the next over, even if the over was shared or unfinished. The simulation uses only the score at the checkpoint, the target, the named choice and [records from earlier dates](#what-could-the-captain-know-on-match-day). It never uses the actual runs or wickets from that next over.
+
+- At nine scores the actual bowler had yet to bowl in the chase (`unseen`). None failed the previous-over or four-over checks (`limit`).
+- At 185 more scores the bowler lacked 24 legal balls or three matches defending for the same team in overs 16–20 (`sample`).
+- Of 29 qualifying decisions, we use the first per match (`scored`). The other 14 (`later`) remain available for inspection. Each match contributes once, even when the chase lasts all 20 overs.
+
+**How robust is the result?** Both versions use seed 2025 and the same draws. Only the next over changes, then the team mix resumes. An [independent calculation](../tests/test_defence_probability.py) sums the probabilities of all possible finishes under the same assumptions, removing trial noise. Omitting each match in turn from those averages, keeping the other estimates fixed, gives an extra 0.00143 to 0.00292 error with the bowler. These 15 matches favour frequently used bowlers with prior records. They cannot show whether a captain could have improved the outcome by switching bowlers.
+
+**Reproduce it.** After [setting up the project](../README.md#run-the-streamlit-app), use Node.js 18 or newer and Python from the repository root.
+
+```bash
+python -m analytics.build_demo
+node analytics/bowler_backtest.cjs
+node --test tests/bowling.cjs
+python -m unittest discover -s tests -p "test_bowler_replay.py"
+python -m unittest discover -s tests -p "test_defence_probability.py"
+```
+
+The [verification command](../analytics/bowler_backtest.cjs) checks the saved rows against the browser calculation. The [delivery check](../tests/test_bowler_replay.py) reconstructs eligibility and results from the source data. After a deliberate change to the model or data, review the differences and use `node analytics/bowler_backtest.cjs --export` to regenerate the CSV.
 
 ## Testing the last five overs
 

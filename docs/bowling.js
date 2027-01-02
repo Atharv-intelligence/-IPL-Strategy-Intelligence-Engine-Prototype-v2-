@@ -66,7 +66,53 @@ const IPLBowling = (() => {
     });
   }
 
-  return {eligible, leaders, sensitivity, usageAt};
+  // The first delivery identifies the actual bowler, even for a split over
+  // or a chase that ended before the next legal ball. No later score is used.
+  function backtest(rows, simulateReplay) {
+    const trials = 5000;
+    const decisions = [], ids = new Set();
+    for (const row of rows) {
+      const {match_id: matchId, date, target, history, priorBowlers, overs, result} = row;
+      if (ids.has(matchId)) throw new RangeError("Each chase must appear only once.");
+      ids.add(matchId);
+      if (!["first", "second", "tie"].includes(result)) throw new RangeError("Invalid regulation result.");
+      const defended = Number(result === "first");
+      let counted = false;
+      for (let i = 0; i < overs.length - 1; i++) {
+        const after = 15 + i;
+        const bowler = overs[i + 1].bowlers?.[0];
+        if (typeof bowler !== "string" || !bowler.trim()) throw new RangeError("Missing next bowler.");
+        const spell = usageAt(row, after).find(p => p.name === bowler);
+        const player = priorBowlers.find(p => p.name === bowler);
+        const balls = player?.balls ?? 0, matches = player?.matches ?? 0;
+        const status = !spell ? "unseen" : !spell.canBowl ? "limit" :
+          !player || !eligible(player) ? "sample" : counted ? "later" : "scored";
+        const entry = {matchId, date, after, bowler, balls, matches, status, defended};
+        decisions.push(entry);
+        if (status !== "scored" && status !== "later") continue;
+
+        // Both models get the same checkpoint and draws. Neither sees the
+        // outcome, the rest of the innings or any full-season profiles.
+        const snapshot = {target, history, priorBowlers, overs: overs.slice(0, i + 1)};
+        const run = simulateReplay(snapshot, after, {seed: 2025, trials, bowler});
+        const teamWins = run.comparison.baselineWins, bowlerWins = run.firstWins;
+        const loss = wins => (wins / trials - defended) ** 2;
+        Object.assign(entry, {teamWins, bowlerWins, trials, teamLoss: loss(teamWins), bowlerLoss: loss(bowlerWins)});
+        counted = true;
+      }
+    }
+
+    // Give each match one vote at the earliest qualifying decision.
+    const scored = decisions.filter(d => d.status === "scored");
+    const mean = key => scored.length ? scored.reduce((sum, d) => sum + d[key], 0) / scored.length : null;
+    return {
+      decisions, scored, teamBrier: mean("teamLoss"), bowlerBrier: mean("bowlerLoss"),
+      better: scored.filter(d => d.bowlerLoss < d.teamLoss).length,
+      equal: scored.filter(d => d.bowlerLoss === d.teamLoss).length,
+    };
+  }
+
+  return {eligible, leaders, sensitivity, usageAt, backtest};
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = IPLBowling;

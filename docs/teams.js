@@ -596,7 +596,78 @@
     };
   }
 
-  function renderTimeline(row, selectedOver) {
+  // Compute the matched comparison once, only if someone opens the test.
+  function decisionPanel(rows, chooseMatch) {
+    const panel = el("bowlerCheck"), select = el("decisionSelect");
+    let audit;
+    function initialise() {
+      audit = IPLBowling.backtest(rows, IPLSimulator.simulateReplay);
+      const {scored, decisions, teamBrier, bowlerBrier, better, equal} = audit;
+      const placeholder = new Option("Choose a matched game", "");
+      placeholder.disabled = true;
+      select.replaceChildren(placeholder, ...scored.map(d => new Option(
+        `${shortDate.format(new Date(d.date))} · ${d.bowler} · Over ${d.after + 1}`, d.matchId
+      )));
+      select.disabled = !scored.length;
+      select.onchange = () => chooseMatch(scored.find(d => String(d.matchId) === select.value));
+      el("defenceTeam").textContent = teamBrier?.toFixed(4) ?? "—";
+      el("defencePlayer").textContent = bowlerBrier?.toFixed(4) ?? "—";
+      const verdict = teamBrier < bowlerBrier ? "The team mix had lower average error." :
+        teamBrier > bowlerBrier ? "Including the bowler reduced average error." : "Both had the same average error.";
+      el("defenceVerdict").textContent = scored.length
+        ? verdict + ` Adding the bowler improved ${better} estimates, worsened ${scored.length - better - equal} and left ${equal} unchanged.`
+        : "No recorded bowler qualified.";
+      const total = decisions.filter(d => d.trials).length;
+      el("decisionCoverage").textContent = `The actual bowler qualified at ${total} of ${decisions.length} scores. ` +
+        `We counted the first qualifying over in each of ${scored.length} matches. This small test cannot tell us who should have bowled.`;
+    }
+
+    return (row, i, loadScore) => {
+      const over = 16 + i, name = row.overs[i + 1].bowlers[0];
+      el("decisionTitle").textContent = `Check the actual bowler · Over ${over} · ${name}`;
+      function display() {
+        if (!panel.open) return;
+        if (!audit) initialise();
+        const d = audit.decisions.find(item => item.matchId === row.match_id && item.after === over - 1);
+        const point = row.overs[i], next = row.overs[i + 1];
+        const side = code(row.first), other = code(row.second);
+        const runs = next.runs - point.runs, wickets = next.wickets - point.wickets;
+        const margin = row.target - 1 - row.end_runs;
+        const outcome = {
+          first: `${side} won by ${margin} run${margin === 1 ? "" : "s"}`,
+          second: other + " won", tie: "Regulation tie",
+        }[row.result];
+        select.value = d.status === "scored" ? String(d.matchId) : "";
+        el("decisionState").textContent = `${other} ${point.runs}/${point.wickets} · ${row.target - point.runs} needed off ${120 - point.balls}`;
+        el("decisionFinish").textContent = `Over ${over} · ${runs} run${runs === 1 ? "" : "s"}, ${wickets} wicket${wickets === 1 ? "" : "s"}. ${outcome}.`;
+        el("decisionResult").hidden = el("tryActual").hidden = !d.trials;
+        if (d.trials) {
+          const pct = wins => (100 * wins / d.trials).toFixed(2) + "%";
+          el("decisionSide").textContent = `${side} simulated win share before over ${over}`;
+          el("decisionTeam").textContent = pct(d.teamWins);
+          el("decisionBowler").textContent = d.bowler;
+          el("decisionPick").textContent = pct(d.bowlerWins);
+          el("tryActual").onclick = () => loadScore({history: "earlier", bowler: d.bowler});
+        }
+        const reason = {
+          scored: "First eligible decision, counted in the test.",
+          later: "An earlier over already counts for this match.",
+          sample: "Below the minimum of 24 legal balls across 3 matches.",
+          unseen: "This bowler had yet to bowl in the chase, so the picker could not confirm availability.",
+          limit: "This bowler had reached an over limit.",
+        };
+        el("decisionReason").textContent = `${name} · ${d.balls} legal balls in ${d.matches} earlier ${d.matches === 1 ? "match" : "matches"}. ` + reason[d.status];
+      }
+      panel.ontoggle = () => {
+        el("replayUrl").hidden = true;
+        el("replayUrl").value = el("replayStatus").textContent = "";
+        display();
+      };
+      display();
+    };
+  }
+
+  function renderTimeline(row, selectedOver, showDecision) {
     const points = IPLSimulator.replayChase(row);
     const finish = points.pop();
     const chart = el("replayOvers");
@@ -638,6 +709,7 @@
       share.hidden = el("replayWarning").hidden = true;
       el("copyReplay").onclick = () => {
         const link = new URL("https://atharv-intelligence.github.io/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/#chaseCheck");
+        if (el("bowlerCheck").open) link.hash = "bowlerCheck";
         link.search = new URLSearchParams({replay: row.match_id, over});
         copyPublicLink(link.href, share, status, "Replay link copied.", "Select and copy this replay link.");
       };
@@ -650,6 +722,7 @@
       }
       el("tryReplay").onclick = () => loadScore({});
       el("tryEarlier").onclick = () => loadScore({history: "earlier"});
+      showDecision(row, i, loadScore);
     }
 
     // A completed chase has no remaining deliveries to simulate. Keep the
@@ -681,6 +754,10 @@
   function showReplay(rows) {
     if (!rows?.length || !el("chaseCheck")) return;
     const matches = el("replayMatch");
+    const showDecision = decisionPanel(rows, decision => {
+      matches.value = decision.matchId;
+      inspect(decision.after);
+    });
     const loss = (r, p) => (p - Number(r.result === "second")) ** 2;
     const team = r => loss(r, r.team_wins / r.trials);
     const league = r => loss(r, r.league_wins / r.trials);
@@ -714,7 +791,7 @@
     const signed = n => (n > 0 ? "+" : "") + n.toFixed(4);
     function inspect(selectedOver = 15) {
       const r = rows[matches.selectedIndex];
-      renderTimeline(r, selectedOver);
+      renderTimeline(r, selectedOver, showDecision);
       const result = {first: "Target missed", second: "Target reached", tie: "Regulation tie"}[r.result];
       const pct = n => (100 * n / r.trials).toFixed(2) + "%";
       el("replayState").textContent = `${r.second} ${r.runs}/${r.wickets} chasing ${r.target} against ${r.first}. ${result} at ${r.end_runs}/${r.end_wickets} in ${overs(r.end_balls)} overs.`;
@@ -739,6 +816,11 @@
         inspect(start.balls / 6);
       }
     };
+    el("reviewDecision").onclick = () => {
+      el("bowlerCheck").open = true;
+      el("reviewChases").onclick();
+    };
+    if (location.hash === "#bowlerCheck") el("bowlerCheck").open = true;
     inspect(invalid ? 15 : Number(over));
     el("replayWarning").hidden = !invalid;
     el("chaseCheck").hidden = false;
@@ -983,7 +1065,7 @@
   // Streamlit includes the dashboard by itself. The public and offline pages
   // retain both views so switching modes preserves each set of selections.
   function showView() {
-    const sections = ["#simulator", "#bowling", "#chaseCheck"];
+    const sections = ["#simulator", "#bowling", "#chaseCheck", "#bowlerCheck"];
     const teams = !el("playerLab") || ["#teams", "#teamMethod", "#teamSetup", ...sections].includes(location.hash);
     el("teamLab").hidden = !teams;
     if (teams && !year.options.length) {
@@ -1001,6 +1083,7 @@
     }
     el("guide").href = teams ? "#teamMethod" : "#method";
     if (location.hash === "#teamMethod") el("teamMethod").open = true;
+    if (location.hash === "#bowlerCheck") el("bowlerCheck").open = true;
     if (sections.includes(location.hash)) el(location.hash.slice(1))?.scrollIntoView();
   }
   // In Streamlit's srcdoc iframe, fragment links otherwise load the host app

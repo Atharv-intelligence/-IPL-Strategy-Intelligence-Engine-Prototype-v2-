@@ -614,6 +614,20 @@ footer span { margin-right: auto }
 .replay-detail { font-size: 14px; margin: 18px 0 12px }
 .replay-detail p { margin-top: 5px }
 #replayImpact { color: var(--a); font-weight: 620 }
+#bowlerCheck { border-top: 1px solid var(--line); margin-top: 8px; scroll-margin-top: 16px }
+#bowlerCheck summary { color: var(--a); padding-block: 10px; text-align: left; gap: 12px }
+#bowlerCheck h2 { font-size: 19px }
+#bowlerCheck .replay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 14px }
+#bowlerCheck .replay-readout { margin: 8px 0 }
+#bowlerCheck .replay-readout strong { color: var(--text) }
+#bowlerCheck #decisionPick, #tryActual { color: var(--a) }
+#tryActual { display: block; min-height: 38px; text-align: left; font-size: 13px }
+#tryActual:hover { text-decoration: underline }
+#decisionSelect { font-size: 13px }
+#decisionState { display: block; margin-top: 12px; font-size: 16px }
+#decisionFinish, #defenceVerdict { margin-top: 5px }
+#decisionSide { margin-top: 12px; font-weight: 630 }
+#reviewDecision { display: block; margin-bottom: 10px }
 #bowlingPhase { width: auto; margin: 0; font-size: 13px }
 #bowling .modes { max-width: 420px }
 #bowlFirst[aria-pressed="true"] { color: var(--b) }
@@ -792,6 +806,8 @@ footer span { margin-right: auto }
   #phaseMetric { width: 100%; min-height: 40px }
   #bowlingPhase { width: 100% }
   #replayScores { grid-template-columns: 1fr; gap: 8px }
+  #bowlerCheck .replay-grid { grid-template-columns: 1fr }
+  #bowlerCheck .replay-readout strong { font-size: 19px }
   .replay-grid { grid-template-columns: 1fr; padding: 14px; gap: 16px }
   .replay-plot { --plot-height: 92px }
   .replay-readout { margin: 9px 0 }

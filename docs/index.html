@@ -292,6 +292,7 @@
               <p class="team-caption" id="inputBlend"></p>
               <p class="team-caption" id="pairedCounts" hidden></p>
               <div id="inputAudit" hidden>
+                <a id="reviewDecision" href="#bowlerCheck">Check who actually bowled next ↓</a>
                 <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/sql.md#check-the-next-bowler" target="_blank" rel="noopener">Verify these figures in SQLite ↗</a>
                 <code id="auditCommand"></code>
               </div>
@@ -434,6 +435,41 @@
         <button type="button" class="link" id="tryEarlier">Simulate with earlier dates ↑</button>
         <button type="button" class="link" id="tryReplay">Try this score with full-season data ↑</button>
       </div>
+      <details id="bowlerCheck">
+        <summary id="decisionTitle">Check the actual next bowler</summary>
+        <div class="replay-grid">
+          <div>
+            <label>Inspect a tested over<select id="decisionSelect"></select></label>
+            <div aria-live="polite" aria-atomic="true">
+              <strong id="decisionState"></strong>
+              <p id="decisionFinish"></p>
+              <div id="decisionResult">
+                <p id="decisionSide"></p>
+                <div class="replay-readout">
+                  <div>Team mix<strong id="decisionTeam"></strong></div>
+                  <div><span id="decisionBowler"></span><strong class="side-a" id="decisionPick"></strong></div>
+                </div>
+              </div>
+              <p class="team-caption" id="decisionReason"></p>
+            </div>
+            <button type="button" class="link" id="tryActual">Simulate this choice ↑</button>
+          </div>
+          <div>
+            <h2>Did knowing the next bowler help?</h2>
+            <p id="defenceVerdict"></p>
+            <div class="replay-readout">
+              <div>Team mix<strong id="defenceTeam"></strong></div>
+              <div>With bowler<strong id="defencePlayer"></strong></div>
+            </div>
+            <p class="team-caption">Lower Brier scores mean less error in the chance of defending outright. Each estimate uses 5,000 trials and earlier dates only. Ties count as failed defences.</p>
+            <p class="team-caption" id="decisionCoverage"></p>
+            <div class="line">
+              <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/team-analysis.md#testing-the-next-bowler" target="_blank" rel="noopener">How the test works ↗</a>
+              <a href="https://github.com/Atharv-intelligence/-IPL-Strategy-Intelligence-Engine-Prototype-v2-/blob/main/docs/bowler-replay.csv" target="_blank" rel="noopener">Check every over ↗</a>
+            </div>
+          </div>
+        </div>
+      </details>
       <h2 class="replay-benchmark">Did team history help after 15 overs?</h2>
       <p id="replaySummary"></p>
       <p class="team-caption">Brier score measures the average squared error in the chance of reaching the target. Lower is better. A tie counts as a missed target.</p>
